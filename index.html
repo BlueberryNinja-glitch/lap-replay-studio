@@ -1,1023 +1,767 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>LAP REPLAY STUDIO v3 — MotoGP Telemetry & Tire Contact Edition</title>
-<style>
-  :root {
-    --bg-base: #07090d;
-    --bg-panel: #0e121a;
-    --bg-panel-alt: #141a26;
-    --border-subtle: rgba(255, 255, 255, 0.08);
-    --border-accent: rgba(0, 229, 255, 0.35);
-    --text-main: #f0f4f8;
-    --text-muted: #8a99b0;
-    --cyan: #00e5ff;
-    --lime: #a3ff12;
-    --amber: #ffb300;
-    --crimson: #ff2a55;
-    --purple: #b84dff;
-    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
-  }
-
-  * {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-    -webkit-tap-highlight-color: transparent;
-  }
-
-  body {
-    background-color: var(--bg-base);
-    background-image: 
-      radial-gradient(circle at 15% 10%, rgba(0, 229, 255, 0.06), transparent 35%),
-      radial-gradient(circle at 85% 90%, rgba(255, 42, 85, 0.05), transparent 35%),
-      linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px);
-    background-size: 100% 100%, 100% 100%, 24px 24px, 24px 24px;
-    color: var(--text-main);
-    font-family: var(--font-sans);
-    min-height: 100vh;
-    overflow-x: hidden;
-    display: flex;
-    flex-direction: column;
-  }
-
-  /* Header */
-  header {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 12px 18px;
-    background: rgba(14, 18, 26, 0.92);
-    border-bottom: 1px solid var(--border-subtle);
-    backdrop-filter: blur(10px);
-    position: sticky;
-    top: 0;
-    z-index: 50;
-  }
-
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .brand-badge {
-    background: linear-gradient(135deg, var(--crimson), #b80028);
-    color: #fff;
-    font-weight: 900;
-    font-size: 11px;
-    letter-spacing: 1px;
-    padding: 4px 8px;
-    border-radius: 4px;
-    text-transform: uppercase;
-    box-shadow: 0 0 12px rgba(255, 42, 85, 0.45);
-  }
-
-  .brand h1 {
-    font-size: 16px;
-    font-weight: 800;
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
-  }
-
-  .brand h1 span {
-    color: var(--cyan);
-  }
-
-  .header-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .btn {
-    background: var(--bg-panel-alt);
-    color: var(--text-main);
-    border: 1px solid var(--border-subtle);
-    padding: 7px 12px;
-    border-radius: 8px;
-    font-size: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    transition: all 0.18s ease;
-  }
-
-  .btn:hover {
-    border-color: var(--cyan);
-    background: rgba(0, 229, 255, 0.1);
-  }
-
-  .btn.active {
-    background: rgba(0, 229, 255, 0.18);
-    border-color: var(--cyan);
-    color: var(--cyan);
-    box-shadow: 0 0 10px rgba(0, 229, 255, 0.2);
-  }
-
-  .btn-crimson {
-    border-color: rgba(255, 42, 85, 0.4);
-  }
-  .btn-crimson:hover {
-    border-color: var(--crimson);
-    background: rgba(255, 42, 85, 0.15);
-  }
-
-  /* Toast Notification */
-  #toast {
-    position: fixed;
-    bottom: 24px;
-    left: 50%;
-    transform: translateX(-50%) translateY(80px);
-    background: rgba(14, 18, 26, 0.96);
-    border: 1px solid var(--cyan);
-    color: var(--text-main);
-    padding: 10px 18px;
-    border-radius: 10px;
-    font-size: 13px;
-    font-weight: 600;
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
-    z-index: 200;
-    opacity: 0;
-    transition: all 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
-    pointer-events: none;
-  }
-  #toast.show {
-    transform: translateX(-50%) translateY(0);
-    opacity: 1;
-  }
-
-  /* Settings Drawer */
-  .drawer {
-    background: var(--bg-panel);
-    border-bottom: 1px solid var(--border-accent);
-    overflow: hidden;
-    max-height: 0;
-    transition: max-height 0.3s ease, padding 0.3s ease;
-    padding: 0 18px;
-  }
-  .drawer.open {
-    max-height: 600px;
-    padding: 16px 18px;
-  }
-
-  .drawer-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 16px;
-    max-width: 1440px;
-    margin: 0 auto;
-  }
-
-  .setting-group {
-    background: var(--bg-panel-alt);
-    border: 1px solid var(--border-subtle);
-    border-radius: 10px;
-    padding: 12px;
-  }
-
-  .setting-group h3 {
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    color: var(--cyan);
-    margin-bottom: 10px;
-  }
-
-  .field {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    margin-bottom: 8px;
-    font-size: 12px;
-  }
-  .field:last-child { margin-bottom: 0; }
-  .field label { color: var(--text-muted); }
-  .field input[type="number"], .field select {
-    background: var(--bg-base);
-    color: var(--text-main);
-    border: 1px solid var(--border-subtle);
-    border-radius: 6px;
-    padding: 4px 8px;
-    font-family: var(--font-mono);
-    font-size: 12px;
-    width: 90px;
-  }
-  .field input[type="range"] {
-    width: 110px;
-    accent-color: var(--cyan);
-  }
-
-  .drop-zone {
-    border: 1px dashed var(--border-accent);
-    border-radius: 8px;
-    padding: 10px;
-    text-align: center;
-    font-size: 11px;
-    color: var(--text-muted);
-    cursor: pointer;
-    transition: all 0.2s;
-    margin-bottom: 8px;
-  }
-  .drop-zone:hover, .drop-zone.dragover {
-    background: rgba(0, 229, 255, 0.08);
-    border-color: var(--cyan);
-    color: var(--text-main);
-  }
-
-  /* Main Dashboard Grid */
-  main {
-    flex: 1;
-    width: 100%;
-    max-width: 1520px;
-    margin: 0 auto;
-    padding: 14px;
-    display: grid;
-    grid-template-columns: 1.15fr 1fr 1fr;
-    grid-template-rows: auto auto;
-    gap: 14px;
-  }
-
-  @media (max-width: 1180px) {
-    main {
-      grid-template-columns: 1fr 1fr;
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>LAP REPLAY STUDIO V3.1 — MotoGP Telemetry HUD</title>
+  <style>
+    :root {
+      --bg: #080c14;
+      --panel: #0f1624;
+      --panel-2: #151f33;
+      --border: #23314d;
+      --text: #e8eefc;
+      --muted: #8a9bb8;
+      --cyan: #00e5ff;
+      --purple: #c084fc;
+      --red: #ff2e5b;
+      --green: #00e676;
+      --amber: #ffb300;
     }
-    .panel-map { grid-column: span 2; }
-  }
 
-  @media (max-width: 768px) {
-    main {
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(8, 12, 20, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge-gp {
+      background: linear-gradient(135deg, #ff1744, #d50032);
+      color: #fff;
+      font-weight: 800;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      padding: 4px 8px;
+      border-radius: 5px;
+    }
+    .title {
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: 0.05em;
+    }
+    .title span { color: var(--cyan); }
+    .action-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      flex: 1;
+      min-width: 96px;
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn.active {
+      border-color: var(--cyan);
+      background: rgba(0, 229, 255, 0.14);
+      color: var(--cyan);
+      box-shadow: 0 0 12px rgba(0, 229, 255, 0.18);
+    }
+    .btn.purple.active {
+      border-color: var(--purple);
+      background: rgba(192, 132, 252, 0.16);
+      color: var(--purple);
+    }
+
+    /* Main Grid */
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 12px 12px 132px;
+      display: grid;
       grid-template-columns: 1fr;
-      padding: 10px;
+      gap: 12px;
+    }
+    @media (min-width: 900px) {
+      .container {
+        grid-template-columns: 1.15fr 1fr;
+      }
+      .span-2 { grid-column: span 2; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      position: relative;
+      overflow: hidden;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+    .card-header .dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      margin-right: 6px;
+      background: var(--amber);
+    }
+    .card-header .meta {
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .lap-pill {
+      display: inline-block;
+      font-size: 10px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      margin-left: 6px;
+      background: rgba(0, 229, 255, 0.14);
+      color: var(--cyan);
+      border: 1px solid rgba(0, 229, 255, 0.35);
+    }
+    .lap-pill.b {
+      background: rgba(192, 132, 252, 0.14);
+      color: var(--purple);
+      border-color: rgba(192, 132, 252, 0.35);
+    }
+
+    canvas.viz {
+      width: 100%;
+      display: block;
+      border-radius: 10px;
+      background: radial-gradient(circle at 50% 35%, #131d31 0%, #090e18 100%);
+    }
+
+    /* Telemetry Readouts */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .metrics-grid.two { grid-template-columns: repeat(2, 1fr); }
+    .metric-box {
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .metric-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+    .metric-val {
+      font-size: 17px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+    .metric-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .c-cyan { color: var(--cyan); }
+    .c-purple { color: var(--purple); }
+    .c-red { color: var(--red); }
+    .c-green { color: var(--green); }
+    .c-amber { color: var(--amber); }
+
+    /* Bottom Transport Bar */
+    .transport {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      background: rgba(10, 15, 26, 0.96);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    }
+    .transport-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+    }
+    .scrubber-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+    .time-txt {
+      font-size: 13px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      min-width: 60px;
+    }
+    .time-txt.cur { color: var(--cyan); }
+    .time-txt.tot { color: var(--muted); text-align: right; }
+    .delta-badge {
+      font-size: 12px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      padding: 3px 8px;
+      border-radius: 6px;
+      min-width: 68px;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--border);
+    }
+    .delta-badge.faster {
+      color: var(--green);
+      background: rgba(0, 230, 118, 0.14);
+      border-color: rgba(0, 230, 118, 0.4);
+    }
+    .delta-badge.slower {
+      color: var(--red);
+      background: rgba(255, 46, 91, 0.14);
+      border-color: rgba(255, 46, 91, 0.4);
+    }
+    input[type="range"].scrubber {
+      flex: 1;
+      accent-color: var(--cyan);
+      height: 6px;
+      cursor: pointer;
+    }
+
+    .controls-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .play-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-play {
+      background: linear-gradient(135deg, #00e5ff, #0091ea);
+      color: #04101c;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 18px;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+    }
+    .btn-icon {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 11px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .speed-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .speed-btn {
+      background: var(--panel-2);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .speed-btn.active {
+      color: var(--cyan);
+      border-color: var(--cyan);
+      background: rgba(0, 229, 255, 0.15);
+    }
+    .fps-txt {
+      font-size: 11px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      min-width: 46px;
+      text-align: right;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(3, 6, 12, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-title { font-size: 15px; font-weight: 800; }
+    .close-btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--cyan);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin: 14px 0 8px;
+    }
+    .drop-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
       gap: 10px;
     }
-    .panel-map, .panel-graphs { grid-column: span 1 !important; }
-  }
+    @media (max-width: 520px) {
+      .drop-grid { grid-template-columns: 1fr; }
+    }
+    .dropzone {
+      border: 1.5px dashed var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      background: var(--panel-2);
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .dropzone:hover, .dropzone.dragover { border-color: var(--cyan); }
+    .dropzone.b:hover, .dropzone.b.dragover { border-color: var(--purple); }
+    .dropzone input { display: none; }
+    .drop-title { font-size: 12px; font-weight: 800; margin-bottom: 4px; }
+    .drop-info { font-size: 11px; color: var(--muted); word-break: break-all; }
 
-  .panel {
-    background: var(--bg-panel);
-    border: 1px solid var(--border-subtle);
-    border-radius: 14px;
-    padding: 14px;
-    display: flex;
-    flex-direction: column;
-    position: relative;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
-    overflow: hidden;
-  }
-
-  .panel-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 10px;
-    gap: 8px;
-  }
-
-  .panel-title {
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 1px;
-    text-transform: uppercase;
-    color: var(--text-muted);
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .panel-title .dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--cyan);
-    box-shadow: 0 0 8px var(--cyan);
-  }
-
-  .canvas-wrap {
-    position: relative;
-    width: 100%;
-    flex: 1;
-    min-height: 240px;
-  }
-
-  canvas {
-    display: block;
-    width: 100%;
-    height: 100%;
-  }
-
-  /* Broadcast Telemetry HUD Strip inside Lean Panel */
-  .hud-strip {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid var(--border-subtle);
-  }
-
-  .hud-metric {
-    background: var(--bg-panel-alt);
-    border-radius: 8px;
-    padding: 8px 10px;
-    text-align: center;
-  }
-
-  .hud-label {
-    font-size: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    color: var(--text-muted);
-  }
-
-  .hud-val {
-    font-family: var(--font-mono);
-    font-size: 20px;
-    font-weight: 800;
-    margin-top: 2px;
-  }
-
-  .hud-unit {
-    font-size: 11px;
-    font-weight: 500;
-    color: var(--text-muted);
-    margin-left: 2px;
-  }
-
-  /* G-Force Bar */
-  .g-bar-wrap {
-    margin-top: 8px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 10px;
-    font-family: var(--font-mono);
-    color: var(--text-muted);
-  }
-  .g-bar-track {
-    flex: 1;
-    height: 8px;
-    background: #1a2232;
-    border-radius: 4px;
-    position: relative;
-    overflow: hidden;
-  }
-  .g-bar-center {
-    position: absolute;
-    left: 50%;
-    top: 0;
-    bottom: 0;
-    width: 2px;
-    background: rgba(255,255,255,0.35);
-    z-index: 2;
-  }
-  .g-bar-fill {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    border-radius: 4px;
-    transition: background-color 0.1s;
-  }
-
-  /* Tire Zone Badges */
-  .tire-stats {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    margin-top: 10px;
-    padding-top: 10px;
-    border-top: 1px solid var(--border-subtle);
-  }
-
-  .zone-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 4px 10px;
-    border-radius: 6px;
-    font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.6px;
-    background: rgba(0, 229, 255, 0.15);
-    color: var(--cyan);
-    border: 1px solid rgba(0, 229, 255, 0.35);
-  }
-
-  .stat-mini {
-    background: var(--bg-panel-alt);
-    border-radius: 8px;
-    padding: 7px 10px;
-    font-size: 11px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
-  .stat-mini span.lbl { color: var(--text-muted); font-size: 10px; text-transform: uppercase; }
-  .stat-mini span.val { font-family: var(--font-mono); font-weight: 700; font-size: 13px; }
-
-  /* Graphs Panel */
-  .panel-graphs {
-    grid-column: span 3;
-  }
-  @media (max-width: 1180px) {
-    .panel-graphs { grid-column: span 2; }
-  }
-
-  .graph-wrap {
-    height: 170px;
-    width: 100%;
-    cursor: crosshair;
-  }
-
-  /* Playback Dock */
-  .playback-dock {
-    background: rgba(14, 18, 26, 0.96);
-    border-top: 1px solid var(--border-subtle);
-    padding: 12px 18px;
-    position: sticky;
-    bottom: 0;
-    z-index: 40;
-    backdrop-filter: blur(12px);
-  }
-
-  .dock-inner {
-    max-width: 1520px;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .scrubber-row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .time-readout {
-    font-family: var(--font-mono);
-    font-size: 13px;
-    font-weight: 700;
-    min-width: 72px;
-    color: var(--cyan);
-  }
-
-  .delta-badge {
-    font-family: var(--font-mono);
-    font-size: 12px;
-    font-weight: 800;
-    padding: 3px 8px;
-    border-radius: 6px;
-    background: var(--bg-panel-alt);
-    border: 1px solid var(--border-subtle);
-    min-width: 82px;
-    text-align: center;
-  }
-  .delta-faster { color: var(--lime); border-color: rgba(163, 255, 18, 0.35); }
-  .delta-slower { color: var(--crimson); border-color: rgba(255, 42, 85, 0.35); }
-
-  input[type="range"].scrubber {
-    flex: 1;
-    height: 6px;
-    -webkit-appearance: none;
-    background: #1f293d;
-    border-radius: 4px;
-    outline: none;
-    cursor: pointer;
-  }
-  input[type="range"].scrubber::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--cyan);
-    box-shadow: 0 0 10px var(--cyan);
-    cursor: pointer;
-  }
-
-  .controls-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-  }
-
-  .ctrl-group {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
-  }
-
-  .play-btn {
-    background: linear-gradient(135deg, var(--cyan), #0099cc);
-    color: #05080f;
-    border: none;
-    padding: 8px 18px;
-    border-radius: 8px;
-    font-weight: 800;
-    font-size: 13px;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    box-shadow: 0 0 16px rgba(0, 229, 255, 0.35);
-    transition: transform 0.12s;
-  }
-  .play-btn:active { transform: scale(0.96); }
-
-  .pill-group {
-    display: inline-flex;
-    background: var(--bg-base);
-    border: 1px solid var(--border-subtle);
-    border-radius: 8px;
-    padding: 2px;
-  }
-  .pill-btn {
-    background: transparent;
-    color: var(--text-muted);
-    border: none;
-    padding: 5px 9px;
-    border-radius: 6px;
-    font-size: 11px;
-    font-weight: 700;
-    font-family: var(--font-mono);
-    cursor: pointer;
-    transition: all 0.15s;
-  }
-  .pill-btn.active {
-    background: var(--bg-panel-alt);
-    color: var(--cyan);
-    box-shadow: inset 0 0 0 1px rgba(0, 229, 255, 0.35);
-  }
-</style>
+    .form-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      font-size: 12px;
+    }
+    .form-row label { color: var(--muted); font-weight: 600; }
+    .form-row select, .form-row input[type="number"] {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      min-width: 170px;
+    }
+    .hint {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.5;
+      background: rgba(0, 229, 255, 0.06);
+      border: 1px solid rgba(0, 229, 255, 0.2);
+      border-radius: 8px;
+      padding: 8px 10px;
+      margin-top: 8px;
+    }
+  </style>
 </head>
 <body>
+  <!-- Header -->
+  <header class="topbar">
+    <div class="brand-row">
+      <div class="brand-left">
+        <span class="badge-gp">MOTOGP HUD</span>
+        <div class="title">LAP REPLAY STUDIO <span>V3.1</span></div>
+      </div>
+      <div id="syncBadge" class="lap-pill">DIST SYNC</div>
+    </div>
+    <div class="action-row">
+      <button id="btnCompare" class="btn active">⚡ Compare A/B</button>
+      <button id="btnResetPeaks" class="btn">↺ Reset Peaks</button>
+      <button id="btnSettings" class="btn">⚙ CSV &amp; Physics</button>
+    </div>
+  </header>
 
-<header>
-  <div class="brand">
-    <span class="brand-badge">MotoGP HUD</span>
-    <h1>LAP REPLAY STUDIO <span>v3</span></h1>
-  </div>
-  <div class="header-actions">
-    <button class="btn active" id="btnCompare" title="Session A vs B 比較モード">⚡ Compare A/B</button>
-    <button class="btn" id="btnResetPeaks" title="最大バンク角・タイヤ使用履歴をリセット">↺ Reset Peaks</button>
-    <button class="btn" id="btnDrawer">⚙ CSV & Physics</button>
-  </div>
-</header>
-
-<!-- Collapsible Physics & CSV Settings Drawer -->
-<section class="drawer" id="settingsDrawer">
-  <div class="drawer-grid">
-    <div class="setting-group">
-      <h3>Session A (Main) CSV</h3>
-      <div class="drop-zone" id="dropA">
-        RaceChrono CSV をドロップ<br>またはクリックして選択
-        <input type="file" id="fileA" accept=".csv,.txt" hidden>
+  <!-- Main Workspace -->
+  <main class="container">
+    <!-- 1. MotoGP Lean Angle HUD -->
+    <section class="card">
+      <div class="card-header">
+        <div><span class="dot" style="background:var(--cyan)"></span>MOTOGP LEAN &amp; TELEMETRY</div>
+        <div class="meta" id="hudSessionMeta">DEMO A vs B</div>
       </div>
-      <div class="field">
-        <label>Current:</label>
-        <span id="labelSessionA" style="color:var(--cyan);font-family:var(--font-mono);font-size:11px;">Demo Lap A (58.42s)</span>
-      </div>
-    </div>
-
-    <div class="setting-group">
-      <h3>Session B (Ghost) CSV</h3>
-      <div class="drop-zone" id="dropB">
-        比較用 CSV をドロップ<br>またはクリックして選択
-        <input type="file" id="fileB" accept=".csv,.txt" hidden>
-      </div>
-      <div class="field">
-        <label>Current:</label>
-        <span id="labelSessionB" style="color:var(--purple);font-family:var(--font-mono);font-size:11px;">Demo Lap B (59.18s)</span>
-      </div>
-    </div>
-
-    <div class="setting-group">
-      <h3>Interpolation & Smoothing</h3>
-      <div class="field">
-        <label>Mode</label>
-        <select id="interpMode">
-          <option value="spline" selected>Smooth Spline</option>
-          <option value="linear">Linear</option>
-          <option value="raw">Raw (Stepped)</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Filter Strength</label>
-        <input type="range" id="smoothStrength" min="0" max="10" step="1" value="4">
-      </div>
-      <div class="field">
-        <label>Track Color</label>
-        <select id="mapColorMode">
-          <option value="speed" selected>Speed (km/h)</option>
-          <option value="lean">Lean Angle (°)</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="setting-group">
-      <h3>Bike & Tire Physics</h3>
-      <div class="field">
-        <label>Tire Profile</label>
-        <select id="tireProfile">
-          <option value="190" selected>190/55 ZR17</option>
-          <option value="200">200/55 ZR17</option>
-          <option value="180">180/55 ZR17</option>
-        </select>
-      </div>
-      <div class="field">
-        <label>Max Edge Angle (°)</label>
-        <input type="number" id="maxTireAngle" value="56" min="45" max="65" step="1">
-      </div>
-      <div class="field">
-        <label>CoG Height (m)</label>
-        <input type="number" id="cogHeight" value="0.62" min="0.45" max="0.80" step="0.02">
-      </div>
-    </div>
-  </div>
-</section>
-
-<main>
-  <!-- 1. MotoGP Lean Angle Broadcast Gauge -->
-  <section class="panel panel-lean">
-    <div class="panel-header">
-      <div class="panel-title"><span class="dot"></span> MotoGP Lean Angle</div>
-      <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">
-        MAX L <span id="peakLeftTxt" style="color:var(--crimson);font-weight:700;">0.0°</span> |
-        R <span id="peakRightTxt" style="color:var(--crimson);font-weight:700;">0.0°</span>
-      </div>
-    </div>
-    <div class="canvas-wrap" style="min-height: 250px;">
-      <canvas id="leanCanvas"></canvas>
-    </div>
-    <div class="hud-strip">
-      <div class="hud-metric">
-        <div class="hud-label">Speed</div>
-        <div class="hud-val" id="hudSpeed">0<span class="hud-unit">km/h</span></div>
-      </div>
-      <div class="hud-metric">
-        <div class="hud-label">Lean Angle</div>
-        <div class="hud-val" id="hudLean" style="color:var(--cyan);">0.0°</div>
-      </div>
-      <div class="hud-metric">
-        <div class="hud-label">Lat G</div>
-        <div class="hud-val" id="hudLatG">0.00<span class="hud-unit">G</span></div>
-      </div>
-    </div>
-    <div class="g-bar-wrap">
-      <span>BRK</span>
-      <div class="g-bar-track">
-        <div class="g-bar-center"></div>
-        <div class="g-bar-fill" id="longGFill"></div>
-      </div>
-      <span>ACC</span>
-      <span id="hudLongG" style="min-width:48px;text-align:right;color:var(--text-main);">0.00G</span>
-    </div>
-  </section>
-
-  <!-- 2. Real-Time Tire Contact Patch & Tread Usage -->
-  <section class="panel panel-tire">
-    <div class="panel-header">
-      <div class="panel-title"><span class="dot" style="background:var(--lime);box-shadow:0 0 8px var(--lime);"></span> Tire Contact &amp; Tread</div>
-      <span class="zone-badge" id="tireZoneBadge">CENTER</span>
-    </div>
-    <div class="canvas-wrap" style="min-height: 250px;">
-      <canvas id="tireCanvas"></canvas>
-    </div>
-    <div class="tire-stats">
-      <div class="stat-mini">
-        <span class="lbl">Edge Margin (Unused)</span>
-        <span class="val" id="edgeMarginTxt">L 24.0mm / R 24.0mm</span>
-      </div>
-      <div class="stat-mini">
-        <span class="lbl">Est. Rear Load / Patch</span>
-        <span class="val" id="rearLoadTxt" style="color:var(--lime);">50% • NORMAL</span>
-      </div>
-    </div>
-  </section>
-
-  <!-- 3. Interactive 2D Track Map -->
-  <section class="panel panel-map">
-    <div class="panel-header">
-      <div class="panel-title"><span class="dot" style="background:var(--amber);box-shadow:0 0 8px var(--amber);"></span> 2D GPS Track Map</div>
-      <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">
-        DIST <span id="hudDist" style="color:var(--text-main);font-weight:700;">0 m</span>
-      </div>
-    </div>
-    <div class="canvas-wrap" style="min-height: 250px;">
-      <canvas id="mapCanvas"></canvas>
-    </div>
-  </section>
-
-  <!-- 4. Synchronized Telemetry Graphs -->
-  <section class="panel panel-graphs">
-    <div class="panel-header">
-      <div class="panel-title"><span class="dot" style="background:var(--purple);box-shadow:0 0 8px var(--purple);"></span> Synchronized Telemetry (Speed / Lean / Long G)</div>
-      <div style="font-size:11px;color:var(--text-muted);display:flex;gap:12px;font-family:var(--font-mono);">
-        <span style="color:var(--cyan);">■ Speed</span>
-        <span style="color:var(--amber);">■ Lean°</span>
-        <span style="color:var(--lime);">■ Long G</span>
-      </div>
-    </div>
-    <div class="graph-wrap">
-      <canvas id="graphCanvas"></canvas>
-    </div>
-  </section>
-</main>
-
-<!-- Playback Controls Dock -->
-<footer class="playback-dock">
-  <div class="dock-inner">
-    <div class="scrubber-row">
-      <span class="time-readout" id="timeCurrent">00:00.00</span>
-      <input type="range" class="scrubber" id="scrubber" min="0" max="1000" value="0" step="1">
-      <span class="time-readout" id="timeTotal" style="color:var(--text-muted);text-align:right;">00:58.42</span>
-      <span class="delta-badge" id="deltaBadge">+0.00s</span>
-    </div>
-    <div class="controls-row">
-      <div class="ctrl-group">
-        <button class="play-btn" id="btnPlay">▶ PLAY</button>
-        <button class="btn" id="btnRestart">⏮</button>
-      </div>
-      <div class="ctrl-group">
-        <span style="font-size:11px;color:var(--text-muted);font-weight:700;">SPEED</span>
-        <div class="pill-group" id="speedPills">
-          <button class="pill-btn" data-speed="0.25">0.25x</button>
-          <button class="pill-btn" data-speed="0.5">0.5x</button>
-          <button class="pill-btn active" data-speed="1">1.0x</button>
-          <button class="pill-btn" data-speed="1.5">1.5x</button>
-          <button class="pill-btn" data-speed="2">2.0x</button>
+      <canvas id="leanCanvas" class="viz" height="250"></canvas>
+      <div class="metrics-grid">
+        <div class="metric-box">
+          <div class="metric-label">LEAN ANGLE (A)</div>
+          <div class="metric-val c-cyan" id="valLeanA">0.0°</div>
+          <div class="metric-sub" id="valPeakA">MAX L 0° / R 0°</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">SPEED (KM/H)</div>
+          <div class="metric-val" id="valSpeedA">0</div>
+          <div class="metric-sub" id="valSpeedB">B: -- km/h</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">LONGITUDINAL G</div>
+          <div class="metric-val" id="valLongG">0.00 G</div>
+          <div class="metric-sub" id="valGState">NEUTRAL</div>
         </div>
       </div>
-      <div class="ctrl-group">
-        <span style="font-size:11px;color:var(--text-muted);font-weight:700;">FPS</span>
-        <span id="fpsCounter" style="font-family:var(--font-mono);font-size:12px;color:var(--lime);min-width:34px;">60</span>
+    </section>
+
+    <!-- 2. Real-time Tire Contact Patch & Tread Usage -->
+    <section class="card">
+      <div class="card-header">
+        <div><span class="dot" style="background:var(--red)"></span>REAR TIRE CONTACT &amp; TREAD</div>
+        <div class="meta" id="tireSpecMeta">190/55 • EDGE 56°</div>
+      </div>
+      <canvas id="tireCanvas" class="viz" height="210"></canvas>
+      <div class="metrics-grid two">
+        <div class="metric-box">
+          <div class="metric-label">EDGE MARGIN (UNUSED)</div>
+          <div class="metric-val" id="valEdgeMargin">L --mm / R --mm</div>
+          <div class="metric-sub" id="valTreadPct">USED TREAD: 0%</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">EST. REAR LOAD / PATCH</div>
+          <div class="metric-val" id="valRearLoad">50%</div>
+          <div class="metric-sub" id="valLoadState">NEUTRAL</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 2D GPS Track Map -->
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <span class="dot" style="background:var(--amber)"></span>2D GPS TRACK MAP
+          <span id="lapBadgeA" class="lap-pill">A: BEST</span>
+          <span id="lapBadgeB" class="lap-pill b">B: BEST</span>
+        </div>
+        <div class="meta">DIST <span id="valTrackDist">0</span> m</div>
+      </div>
+      <canvas id="mapCanvas" class="viz" height="270"></canvas>
+    </section>
+
+    <!-- 4. Synchronized Telemetry Chart -->
+    <section class="card">
+      <div class="card-header">
+        <div><span class="dot" style="background:var(--green)"></span>DISTANCE-SYNCED GRAPH (SPEED &amp; LEAN)</div>
+        <div class="meta" id="chartCursorMeta">CLICK / DRAG TO SEEK</div>
+      </div>
+      <canvas id="chartCanvas" class="viz" height="270"></canvas>
+    </section>
+  </main>
+
+  <!-- Bottom Playback Bar -->
+  <footer class="transport">
+    <div class="transport-inner">
+      <div class="scrubber-row">
+        <span id="txtCurTime" class="time-txt cur">00:00.00</span>
+        <input id="scrubber" class="scrubber" type="range" min="0" max="1000" value="0" step="1" />
+        <span id="txtTotTime" class="time-txt tot">00:00.00</span>
+        <span id="txtDelta" class="delta-badge">±0.00s</span>
+      </div>
+      <div class="controls-row">
+        <div class="play-group">
+          <button id="btnPlay" class="btn-play">▶ PLAY</button>
+          <button id="btnRewind" class="btn-icon" title="スタートラインへ戻す">⏮</button>
+        </div>
+        <div class="speed-group" id="speedGroup">
+          <button class="speed-btn" data-spd="0.25">0.25x</button>
+          <button class="speed-btn" data-spd="0.5">0.5x</button>
+          <button class="speed-btn active" data-spd="1">1.0x</button>
+          <button class="speed-btn" data-spd="1.5">1.5x</button>
+          <button class="speed-btn" data-spd="2">2.0x</button>
+        </div>
+        <span id="txtFps" class="fps-txt">FPS 60</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Settings & CSV Modal -->
+  <div id="modalBackdrop" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">⚙ CSV読み込み・ラップ選択・物理設定</div>
+        <button id="btnCloseModal" class="close-btn">✕ 閉じる</button>
+      </div>
+
+      <div class="section-title">1. RaceChrono CSV 読み込み（ドラッグ＆ドロップ / タップ）</div>
+      <div class="drop-grid">
+        <label class="dropzone" id="dropA">
+          <input type="file" id="fileA" accept=".csv,.txt" />
+          <div class="drop-title c-cyan">Session A（基準 / 水色）</div>
+          <div class="drop-info" id="infoA">内蔵デモ走行（袖ヶ浦モデル）</div>
+        </label>
+        <label class="dropzone b" id="dropB">
+          <input type="file" id="fileB" accept=".csv,.txt" />
+          <div class="drop-title c-purple">Session B（比較 / 紫）</div>
+          <div class="drop-info" id="infoB">内蔵デモ比較（+0.73s）</div>
+        </label>
+      </div>
+
+      <div class="section-title">2. 比較ラップ選択（自動ベストラップ抽出済み）</div>
+      <div class="form-row">
+        <label for="selLapA">Session A ラップ</label>
+        <select id="selLapA"></select>
+      </div>
+      <div class="form-row">
+        <label for="selLapB">Session B ラップ</label>
+        <select id="selLapB"></select>
+      </div>
+
+      <div class="section-title">3. 同期・補間・タイヤ物理設定</div>
+      <div class="form-row">
+        <label for="selSyncMode">A/B 同期モード</label>
+        <select id="selSyncMode">
+          <option value="distance" selected>距離同期（同一コーナー比較）</option>
+          <option value="time">タイム同期（スタート同時発進レース）</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="selInterp">補間アルゴリズム</label>
+        <select id="selInterp">
+          <option value="spline" selected>Catmull-Rom スプライン（滑らか）</option>
+          <option value="linear">線形補間（Linear）</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label for="numSmooth">バンク角スムージング（窓幅）</label>
+        <input id="numSmooth" type="number" min="1" max="25" step="2" value="7" />
+      </div>
+      <div class="form-row">
+        <label for="numMaxEdge">タイヤ端 最大バンク角 (deg)</label>
+        <input id="numMaxEdge" type="number" min="45" max="65" step="1" value="56" />
+      </div>
+      <div class="form-row">
+        <label for="numTireWidth">リアタイヤ幅 (mm)</label>
+        <input id="numTireWidth" type="number" min="140" max="210" step="10" value="190" />
+      </div>
+
+      <div class="hint">
+        ・RaceChrono の CSV を読み込むと、アウトラップ／インラップを除いた<strong>最速の完全周回1周分</strong>を自動抽出し、コントロールライン通過時点を <code>0.00s / 0m</code> にリセットします。<br>
+        ・デルタタイム（<code>+ / -</code>）はどちらの同期モードでも<strong>同一走行距離地点でのタイム差</strong>を正確に計算します。
       </div>
     </div>
   </div>
-</footer>
-
-<div id="toast">Loaded CSV</div>
 
 <script>
 (() => {
   'use strict';
 
-  /* =========================================================
-   * 1. APPLICATION STATE
-   * ========================================================= */
+  // =========================================================
+  // State & Configuration
+  // =========================================================
   const state = {
-    sessionA: null,
-    sessionB: null,
-    compareMode: true,
-    isPlaying: true,
-    playbackSpeed: 1.0,
-    currentTime: 0,
-    lastFrameTs: performance.now(),
-    interpMode: 'spline', // 'spline' | 'linear' | 'raw'
-    smoothStrength: 4,
-    mapColorMode: 'speed', // 'speed' | 'lean'
+    playing: true,
+    speed: 1.0,
+    compare: true,
+    syncMode: 'distance', // 'distance' | 'time'
+    interpMode: 'spline', // 'spline' | 'linear'
+    smoothWindow: 7,
+    maxEdgeDeg: 56,
     tireWidthMm: 190,
-    maxTireAngle: 56,
-    cogHeight: 0.62,
-    peakLeft: 0,
-    peakRight: 0,
-    // Tread heatmap bins from -65 to +65 deg (131 bins)
-    treadHeat: new Float32Array(131),
-    fpsFrames: 0,
-    fpsLast: performance.now(),
-    fpsVal: 60
+
+    // Raw parsed multi-lap containers
+    rawA: null,
+    rawB: null,
+    selectedLapKeyA: null,
+    selectedLapKeyB: null,
+
+    // Active single-lap arrays (t=0, dist=0 at start/finish)
+    lapA: [],
+    lapB: [],
+    refOrigin: { lat: 35.4245, lon: 140.0725 },
+    mapBounds: { minX: -1, maxX: 1, minY: -1, maxY: 1 },
+
+    // Playback cursor (time in seconds along Session A)
+    curTime: 0,
+    lastFrameTs: 0,
+    fpsSmooth: 60,
+
+    // Peak tracking & Tire tread usage heatmap (bins -65..+65 deg)
+    peakLeftA: 0,
+    peakRightA: 0,
+    peakLeftB: 0,
+    peakRightB: 0,
+    treadBins: new Float32Array(131), // index = round(deg) + 65
+    sparks: []
   };
 
-  /* =========================================================
-   * 2. DEMO LAP GENERATOR (Realistic Technical Circuit ~10Hz)
-   * ========================================================= */
-  function generateDemoLap(variant = 'A') {
-    // Parametric closed circuit with straights, hairpins, S-curves, fast sweeper
-    const N = 585; // ~58.5 seconds at 10Hz
-    const dt = variant === 'A' ? 0.1 : 0.1013; // B is slightly slower
-    const pts = [];
-    let dist = 0;
+  // DOM References
+  const el = {
+    leanCanvas: document.getElementById('leanCanvas'),
+    tireCanvas: document.getElementById('tireCanvas'),
+    mapCanvas: document.getElementById('mapCanvas'),
+    chartCanvas: document.getElementById('chartCanvas'),
 
-    // Pre-generate track centerline (x, y in meters)
-    const rawXY = [];
-    for (let i = 0; i < N; i++) {
-      const u = (i / (N - 1)) * Math.PI * 2;
-      // Technical circuit shape (Tsukuba/Suzuka inspired)
-      const x = 320 * Math.cos(u) + 95 * Math.sin(2 * u) - 45 * Math.cos(3 * u) + 25 * Math.sin(4 * u);
-      const y = 210 * Math.sin(u) - 75 * Math.cos(2 * u) + 40 * Math.sin(3 * u) + 20 * Math.cos(5 * u);
-      rawXY.push({ x, y });
-    }
+    btnCompare: document.getElementById('btnCompare'),
+    btnResetPeaks: document.getElementById('btnResetPeaks'),
+    btnSettings: document.getElementById('btnSettings'),
+    btnPlay: document.getElementById('btnPlay'),
+    btnRewind: document.getElementById('btnRewind'),
+    speedGroup: document.getElementById('speedGroup'),
+    scrubber: document.getElementById('scrubber'),
 
-    // Compute curvature & realistic speed profile
-    const speeds = new Float32Array(N);
-    const curvatures = new Float32Array(N);
-    for (let i = 0; i < N; i++) {
-      const p0 = rawXY[(i - 2 + N) % N];
-      const p1 = rawXY[i];
-      const p2 = rawXY[(i + 2) % N];
-      const dx1 = p1.x - p0.x, dy1 = p1.y - p0.y;
-      const dx2 = p2.x - p1.x, dy2 = p2.y - p1.y;
-      const cross = dx1 * dy2 - dy1 * dx2;
-      const d1 = Math.hypot(dx1, dy1) || 1;
-      const d2 = Math.hypot(dx2, dy2) || 1;
-      const sinTheta = Math.max(-1, Math.min(1, cross / (d1 * d2)));
-      const kappa = sinTheta / ((d1 + d2) * 0.5); // signed curvature (1/m)
-      curvatures[i] = kappa;
+    txtCurTime: document.getElementById('txtCurTime'),
+    txtTotTime: document.getElementById('txtTotTime'),
+    txtDelta: document.getElementById('txtDelta'),
+    txtFps: document.getElementById('txtFps'),
+    syncBadge: document.getElementById('syncBadge'),
+    hudSessionMeta: document.getElementById('hudSessionMeta'),
+    tireSpecMeta: document.getElementById('tireSpecMeta'),
+    lapBadgeA: document.getElementById('lapBadgeA'),
+    lapBadgeB: document.getElementById('lapBadgeB'),
+    valTrackDist: document.getElementById('valTrackDist'),
 
-      // Max cornering speed from lateral grip (~1.25G for A, 1.18G for B)
-      const maxLatG = variant === 'A' ? 1.28 : 1.18;
-      const vMaxCorner = Math.sqrt((maxLatG * 9.81) / (Math.abs(kappa) + 0.0022));
-      const vCap = variant === 'A' ? 66.5 : 64.5; // ~239 km/h vs 232 km/h
-      speeds[i] = Math.min(vCap, Math.max(17.5, vMaxCorner));
-    }
+    valLeanA: document.getElementById('valLeanA'),
+    valPeakA: document.getElementById('valPeakA'),
+    valSpeedA: document.getElementById('valSpeedA'),
+    valSpeedB: document.getElementById('valSpeedB'),
+    valLongG: document.getElementById('valLongG'),
+    valGState: document.getElementById('valGState'),
+    valEdgeMargin: document.getElementById('valEdgeMargin'),
+    valTreadPct: document.getElementById('valTreadPct'),
+    valRearLoad: document.getElementById('valRearLoad'),
+    valLoadState: document.getElementById('valLoadState'),
 
-    // Smooth speed profile with braking/accel limits (forward & backward pass)
-    for (let pass = 0; pass < 3; pass++) {
-      for (let i = 1; i < N; i++) {
-        const d = Math.hypot(rawXY[i].x - rawXY[i - 1].x, rawXY[i].y - rawXY[i - 1].y);
-        const maxAccel = 7.8; // m/s^2
-        speeds[i] = Math.min(speeds[i], Math.sqrt(speeds[i - 1] ** 2 + 2 * maxAccel * d));
-      }
-      for (let i = N - 2; i >= 0; i--) {
-        const d = Math.hypot(rawXY[i + 1].x - rawXY[i].x, rawXY[i + 1].y - rawXY[i].y);
-        const maxBrake = 11.5; // m/s^2
-        speeds[i] = Math.min(speeds[i], Math.sqrt(speeds[i + 1] ** 2 + 2 * maxBrake * d));
-      }
-    }
+    modalBackdrop: document.getElementById('modalBackdrop'),
+    btnCloseModal: document.getElementById('btnCloseModal'),
+    dropA: document.getElementById('dropA'),
+    dropB: document.getElementById('dropB'),
+    fileA: document.getElementById('fileA'),
+    fileB: document.getElementById('fileB'),
+    infoA: document.getElementById('infoA'),
+    infoB: document.getElementById('infoB'),
+    selLapA: document.getElementById('selLapA'),
+    selLapB: document.getElementById('selLapB'),
+    selSyncMode: document.getElementById('selSyncMode'),
+    selInterp: document.getElementById('selInterp'),
+    numSmooth: document.getElementById('numSmooth'),
+    numMaxEdge: document.getElementById('numMaxEdge'),
+    numTireWidth: document.getElementById('numTireWidth')
+  };
 
-    // Build final telemetry array (lat/lon anchored near Tsukuba Circuit)
-    const baseLat = 36.1510, baseLon = 139.9275;
-    let t = 0;
-    for (let i = 0; i < N; i++) {
-      const p = rawXY[i];
-      if (i > 0) {
-        const d = Math.hypot(p.x - rawXY[i - 1].x, p.y - rawXY[i - 1].y);
-        dist += d;
-        const vAvg = (speeds[i] + speeds[i - 1]) * 0.5;
-        t += d / Math.max(5, vAvg);
-      }
-      const v = speeds[i]; // m/s
-      const latG = (v * v * curvatures[i]) / 9.81;
-      // Realistic lean angle with tire width compensation (~1.08x)
-      let leanDeg = (Math.atan(latG) * 180 / Math.PI) * 1.08;
-      leanDeg = Math.max(-58, Math.min(58, leanDeg));
+  // =========================================================
+  // Math & Utility Helpers
+  // =========================================================
+  const DEG2RAD = Math.PI / 180;
+  const RAD2DEG = 180 / Math.PI;
+  const G_ACCEL = 9.80665;
 
-      let longG = 0;
-      if (i > 0) {
-        const dtStep = Math.max(0.02, t - pts[i - 1].time);
-        longG = ((v - speeds[i - 1]) / dtStep) / 9.81;
-        longG = Math.max(-1.35, Math.min(1.05, longG));
-      }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
-      pts.push({
-        time: t,
-        dist: dist,
-        lat: baseLat + (p.y / 111111),
-        lon: baseLon + (p.x / (111111 * Math.cos(baseLat * Math.PI / 180))),
-        speed: v * 3.6, // km/h
-        lean: leanDeg,
-        latG: latG,
-        longG: longG
-      });
-    }
-
-    return {
-      name: variant === 'A' ? `Demo Lap A (${t.toFixed(2)}s)` : `Demo Lap B (${t.toFixed(2)}s)`,
-      duration: t,
-      totalDist: dist,
-      points: pts
-    };
+  function formatTime(sec) {
+    if (!isFinite(sec) || sec < 0) sec = 0;
+    const m = Math.floor(sec / 60);
+    const s = sec - m * 60;
+    return `${String(m).padStart(2, '0')}:${s.toFixed(2).padStart(5, '0')}`;
   }
 
-  /* =========================================================
-   * 3. RACECHRONO CSV PARSER (v2 / v3 Compatible)
-   * ========================================================= */
-  function parseRaceChronoCSV(text, fileName) {
-    const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
-    let headerIdx = -1;
-    for (let i = 0; i < Math.min(30, lines.length); i++) {
-      const low = lines[i].toLowerCase();
-      if (low.includes('time') && (low.includes('speed') || low.includes('latitude'))) {
-        headerIdx = i;
-        break;
-      }
-    }
-    if (headerIdx === -1) throw new Error('RaceChrono CSVヘッダーが見つかりませんでした');
-
-    const headers = lines[headerIdx].split(',').map(h => h.replace(/"/g, '').trim().toLowerCase());
-    const findCol = (keywords) => headers.findIndex(h => keywords.some(k => h.includes(k)));
-
-    const idxTime = findCol(['timestamp', 'time (s)', 'time', 'elapsed']);
-    const idxSpeed = findCol(['speed (km/h)', 'speed (m/s)', 'speed']);
-    const idxLat = findCol(['latitude', 'lat']);
-    const idxLon = findCol(['longitude', 'lon', 'lng']);
-    const idxDist = findCol(['distance', 'dist']);
-    const idxLean = findCol(['lean', 'bank', 'roll']);
-    const idxLatG = findCol(['lateral_acc', 'lat_acc', 'lateral g', 'acc_y']);
-    const idxLongG = findCol(['longitudinal_acc', 'long_acc', 'longitudinal g', 'acc_x']);
-
-    if (idxTime === -1) throw new Error('Time列が見つかりません');
-    const isSpeedMS = idxSpeed !== -1 && headers[idxSpeed].includes('m/s');
-
-    const rawPts = [];
-    let t0 = null;
-    for (let i = headerIdx + 1; i < lines.length; i++) {
-      const cols = lines[i].split(',');
-      if (cols.length < 3) continue;
-      const tVal = parseFloat(cols[idxTime]);
-      if (isNaN(tVal)) continue;
-      if (t0 === null) t0 = tVal;
-
-      let spd = idxSpeed !== -1 ? parseFloat(cols[idxSpeed]) : 0;
-      if (isNaN(spd)) spd = 0;
-      if (isSpeedMS) spd *= 3.6;
-
-      const lat = idxLat !== -1 ? parseFloat(cols[idxLat]) : 0;
-      const lon = idxLon !== -1 ? parseFloat(cols[idxLon]) : 0;
-      const dist = idxDist !== -1 ? parseFloat(cols[idxDist]) : NaN;
-      const lean = idxLean !== -1 ? parseFloat(cols[idxLean]) : NaN;
-      const latG = idxLatG !== -1 ? parseFloat(cols[idxLatG]) : NaN;
-      const longG = idxLongG !== -1 ? parseFloat(cols[idxLongG]) : NaN;
-
-      rawPts.push({ time: tVal - t0, speed: spd, lat, lon, dist, lean, latG, longG });
-    }
-
-    if (rawPts.length < 5) throw new Error('有効なデータ行が不足しています');
-
-    // Compute missing distance, curvature-based lean angle, and G-forces
-    let accDist = 0;
+  function latLonToXY(lat, lon, origin) {
     const R = 6371000;
-    for (let i = 0; i < rawPts.length; i++) {
-      const p = rawPts[i];
-      if (i > 0) {
-        const prev = rawPts[i - 1];
-        const dLat = (p.lat - prev.lat) * Math.PI / 180;
-        const dLon = (p.lon - prev.lon) * Math.PI / 180;
-        const a = Math.sin(dLat / 2) ** 2 + Math.cos(prev.lat * Math.PI / 180) * Math.cos(p.lat * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
-        const d = 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        accDist += isNaN(d) ? (p.speed / 3.6) * (p.time - prev.time) : d;
-      }
-      if (isNaN(p.dist)) p.dist = accDist;
-
-      // Long G
-      if (isNaN(p.longG)) {
-        if (i > 0 && p.time > rawPts[i - 1].time) {
-          const dv = (p.speed - rawPts[i - 1].speed) / 3.6;
-          p.longG = Math.max(-1.5, Math.min(1.2, (dv / (p.time - rawPts[i - 1].time)) / 9.81));
-        } else {
-          p.longG = 0;
-        }
-      }
-
-      // Lat G & Lean Angle from GPS heading rate if not in CSV
-      if (isNaN(p.latG) || isNaN(p.lean)) {
-        let computedLatG = 0;
-        if (i > 0 && i < rawPts.length - 1) {
-          const p0 = rawPts[i - 1], p2 = rawPts[i + 1];
-          const b1 = Math.atan2(p.lon - p0.lon, p.lat - p0.lat);
-          const b2 = Math.atan2(p2.lon - p.lon, p2.lat - p.lat);
-          let db = b2 - b1;
-          while (db > Math.PI) db -= Math.PI * 2;
-          while (db < -Math.PI) db += Math.PI * 2;
-          const dt = Math.max(0.05, (p2.time - p0.time) * 0.5);
-          const yawRate = db / dt; // rad/s
-          const v = p.speed / 3.6;
-          computedLatG = Math.max(-1.6, Math.min(1.6, (v * yawRate) / 9.81));
-        }
-        if (isNaN(p.latG)) p.latG = computedLatG;
-        if (isNaN(p.lean)) {
-          const tireComp = 1 + (state.tireWidthMm / 2000) / Math.max(0.4, state.cogHeight);
-          p.lean = Math.max(-64, Math.min(64, (Math.atan(p.latG) * 180 / Math.PI) * tireComp));
-        }
-      }
-    }
-
-    const duration = rawPts[rawPts.length - 1].time;
-    return {
-      name: `${fileName} (${duration.toFixed(2)}s)`,
-      duration,
-      totalDist: rawPts[rawPts.length - 1].dist,
-      points: rawPts
-    };
+    const x = (lon - origin.lon) * DEG2RAD * R * Math.cos(origin.lat * DEG2RAD);
+    const y = (lat - origin.lat) * DEG2RAD * R;
+    return { x, y };
   }
 
-  /* =========================================================
-   * 4. CATMULL-ROM SPLINE & TIME INTERPOLATION ENGINE
-   * ========================================================= */
+  function haversineDist(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const dLat = (lat2 - lat1) * DEG2RAD;
+    const dLon = (lon2 - lon1) * DEG2RAD;
+    const a = Math.sin(dLat / 2) ** 2 +
+              Math.cos(lat1 * DEG2RAD) * Math.cos(lat2 * DEG2RAD) * Math.sin(dLon / 2) ** 2;
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function smoothArray(arr, win) {
+    const w = Math.max(1, Math.floor(win));
+    if (w <= 1 || arr.length < 3) return arr.slice();
+    const half = Math.floor(w / 2);
+    const out = new Array(arr.length);
+    for (let i = 0; i < arr.length; i++) {
+      let sum = 0, cnt = 0;
+      for (let k = -half; k <= half; k++) {
+        const idx = i + k;
+        if (idx >= 0 && idx < arr.length) {
+          sum += arr[idx];
+          cnt++;
+        }
+      }
+      out[i] = sum / cnt;
+    }
+    return out;
+  }
+
   function catmullRom(p0, p1, p2, p3, t) {
     const t2 = t * t;
     const t3 = t2 * t;
@@ -1029,881 +773,1203 @@
     );
   }
 
-  function sampleSessionAtTime(session, timeSec) {
-    const pts = session.points;
-    const n = pts.length;
+  // Binary search & spline/linear sampling by 'time' or 'dist'
+  function sampleLap(lap, key, target) {
+    const n = lap.length;
     if (n === 0) return null;
-    if (timeSec <= pts[0].time) return pts[0];
-    if (timeSec >= pts[n - 1].time) return pts[n - 1];
+    if (target <= lap[0][key]) return lap[0];
+    if (target >= lap[n - 1][key]) return lap[n - 1];
 
-    // Binary search for segment [lo, lo+1]
-    let lo = 0, hi = n - 1;
-    while (lo + 1 < hi) {
+    let lo = 0, hi = n - 2;
+    while (lo <= hi) {
       const mid = (lo + hi) >> 1;
-      if (pts[mid].time <= timeSec) lo = mid;
-      else hi = mid;
+      if (lap[mid][key] <= target && target <= lap[mid + 1][key]) {
+        lo = mid;
+        break;
+      } else if (lap[mid][key] < target) {
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
     }
+    const i = clamp(lo, 0, n - 2);
+    const p1 = lap[i];
+    const p2 = lap[i + 1];
+    const span = p2[key] - p1[key];
+    const u = span > 1e-6 ? clamp((target - p1[key]) / span, 0, 1) : 0;
 
-    const p1 = pts[lo];
-    const p2 = pts[hi];
-    if (state.interpMode === 'raw') return p1;
+    // Monotonic linear for time & dist
+    const time = p1.time + (p2.time - p1.time) * u;
+    const dist = p1.dist + (p2.dist - p1.dist) * u;
 
-    const span = Math.max(1e-6, p2.time - p1.time);
-    const u = Math.max(0, Math.min(1, (timeSec - p1.time) / span));
-
-    if (state.interpMode === 'linear') {
-      const lerp = (a, b) => a + (b - a) * u;
+    if (state.interpMode === 'spline' && n >= 4) {
+      const p0 = lap[Math.max(0, i - 1)];
+      const p3 = lap[Math.min(n - 1, i + 2)];
       return {
-        time: timeSec,
-        dist: lerp(p1.dist, p2.dist),
-        lat: lerp(p1.lat, p2.lat),
-        lon: lerp(p1.lon, p2.lon),
-        speed: lerp(p1.speed, p2.speed),
-        lean: lerp(p1.lean, p2.lean),
-        latG: lerp(p1.latG, p2.latG),
-        longG: lerp(p1.longG, p2.longG)
+        time,
+        dist,
+        x: catmullRom(p0.x, p1.x, p2.x, p3.x, u),
+        y: catmullRom(p0.y, p1.y, p2.y, p3.y, u),
+        speed: Math.max(0, catmullRom(p0.speed, p1.speed, p2.speed, p3.speed, u)),
+        lean: clamp(catmullRom(p0.lean, p1.lean, p2.lean, p3.lean, u), -65, 65),
+        longG: clamp(catmullRom(p0.longG, p1.longG, p2.longG, p3.longG, u), -2.0, 1.5)
       };
     }
 
-    // Smooth Catmull-Rom Spline
-    const p0 = pts[Math.max(0, lo - 1)];
-    const p3 = pts[Math.min(n - 1, hi + 1)];
     return {
-      time: timeSec,
-      dist: catmullRom(p0.dist, p1.dist, p2.dist, p3.dist, u),
-      lat: catmullRom(p0.lat, p1.lat, p2.lat, p3.lat, u),
-      lon: catmullRom(p0.lon, p1.lon, p2.lon, p3.lon, u),
-      speed: Math.max(0, catmullRom(p0.speed, p1.speed, p2.speed, p3.speed, u)),
-      lean: Math.max(-65, Math.min(65, catmullRom(p0.lean, p1.lean, p2.lean, p3.lean, u))),
-      latG: catmullRom(p0.latG, p1.latG, p2.latG, p3.latG, u),
-      longG: catmullRom(p0.longG, p1.longG, p2.longG, p3.longG, u)
+      time,
+      dist,
+      x: p1.x + (p2.x - p1.x) * u,
+      y: p1.y + (p2.y - p1.y) * u,
+      speed: p1.speed + (p2.speed - p1.speed) * u,
+      lean: p1.lean + (p2.lean - p1.lean) * u,
+      longG: p1.longG + (p2.longG - p1.longG) * u
     };
   }
 
-  function sampleSessionAtDist(session, targetDist) {
-    const pts = session.points;
-    const n = pts.length;
-    if (targetDist <= pts[0].dist) return pts[0];
-    if (targetDist >= pts[n - 1].dist) return pts[n - 1];
-    let lo = 0, hi = n - 1;
-    while (lo + 1 < hi) {
-      const mid = (lo + hi) >> 1;
-      if (pts[mid].dist <= targetDist) lo = mid;
-      else hi = mid;
+  // =========================================================
+  // RaceChrono CSV Parser & Auto Best-Lap Extractor
+  // =========================================================
+  function parseRaceChronoCSV(text, fileName) {
+    const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+
+    // Find header row (contains timestamp/time and latitude)
+    let headerIdx = -1;
+    let headers = [];
+    for (let i = 0; i < Math.min(lines.length, 40); i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+      const cols = line.split(',').map(c => c.replace(/^"|"$/g, '').trim().toLowerCase());
+      const hasTime = cols.some(c => c.includes('timestamp') || c === 'time' || c.startsWith('time '));
+      const hasLat = cols.some(c => c.includes('latitude') || c === 'lat');
+      if (hasTime && hasLat) {
+        headerIdx = i;
+        headers = cols;
+        break;
+      }
     }
-    const p1 = pts[lo], p2 = pts[hi];
-    const u = (targetDist - p1.dist) / Math.max(1e-6, p2.dist - p1.dist);
+    if (headerIdx === -1) {
+      throw new Error('CSVヘッダー（timestamp / latitude）が見つかりませんでした。RaceChrono v2/v3形式のCSVを選択してください。');
+    }
+
+    // Check optional units row directly below header
+    let dataStartIdx = headerIdx + 1;
+    let units = [];
+    if (dataStartIdx < lines.length) {
+      const probe = lines[dataStartIdx].split(',').map(c => c.replace(/^"|"$/g, '').trim().toLowerCase());
+      const numericCount = probe.filter(v => v !== '' && !isNaN(Number(v))).length;
+      if (numericCount < 2) {
+        units = probe;
+        dataStartIdx++;
+      }
+    }
+
+    const findCol = (preds) => headers.findIndex(h => preds.some(p => h === p || h.includes(p)));
+
+    const iTime = findCol(['timestamp', 'time']);
+    const iLap  = findCol(['lap_number', 'lap #', 'lap']);
+    const iDist = findCol(['distance_traveled', 'distance']);
+    const iLat  = findCol(['latitude', 'lat']);
+    const iLon  = findCol(['longitude', 'lon', 'lng']);
+    const iSpd  = findCol(['speed']);
+    const iLean = findCol(['lean_angle', 'lean']);
+    const iLonG = findCol(['longitudinal_acc', 'long_acc', 'accel_x']);
+
+    // Speed unit detection (RaceChrono v3 uses m/s by default)
+    let speedToKmh = 3.6;
+    const spdHeader = iSpd >= 0 ? headers[iSpd] : '';
+    const spdUnit = iSpd >= 0 && units[iSpd] ? units[iSpd] : '';
+    if (spdHeader.includes('km/h') || spdHeader.includes('kph') || spdUnit.includes('km/h') || spdUnit.includes('kph')) {
+      speedToKmh = 1.0;
+    } else if (spdHeader.includes('mph') || spdUnit.includes('mph')) {
+      speedToKmh = 1.60934;
+    }
+
+    // Distance unit detection
+    let distToM = 1.0;
+    const distHeader = iDist >= 0 ? headers[iDist] : '';
+    const distUnit = iDist >= 0 && units[iDist] ? units[iDist] : '';
+    if ((distHeader.includes('(km)') || distUnit === 'km') && !distUnit.includes('m/')) {
+      distToM = 1000.0;
+    }
+
+    const rawRows = [];
+    for (let i = dataStartIdx; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+      const cols = line.split(',');
+      const t = parseFloat(cols[iTime]);
+      const lat = parseFloat(cols[iLat]);
+      const lon = parseFloat(cols[iLon]);
+      if (!isFinite(t) || !isFinite(lat) || !isFinite(lon)) continue;
+      if (Math.abs(lat) < 0.001 && Math.abs(lon) < 0.001) continue;
+
+      const lapRaw = iLap >= 0 ? cols[iLap]?.trim() : '';
+      const lapNum = lapRaw !== '' && !isNaN(Number(lapRaw)) ? Math.round(Number(lapRaw)) : null;
+      const distVal = iDist >= 0 ? parseFloat(cols[iDist]) : NaN;
+      const spdVal = iSpd >= 0 ? parseFloat(cols[iSpd]) : NaN;
+      const leanVal = iLean >= 0 ? parseFloat(cols[iLean]) : NaN;
+      const longGVal = iLonG >= 0 ? parseFloat(cols[iLonG]) : NaN;
+
+      rawRows.push({
+        time: t,
+        lap: lapNum,
+        dist: isFinite(distVal) ? distVal * distToM : NaN,
+        lat,
+        lon,
+        speed: isFinite(spdVal) ? spdVal * speedToKmh : NaN,
+        leanRaw: isFinite(leanVal) ? leanVal : NaN,
+        longGRaw: isFinite(longGVal) ? longGVal : NaN
+      });
+    }
+
+    if (rawRows.length < 15) {
+      throw new Error('有効なGPSデータ行が不足しています。');
+    }
+
+    // Fill missing cumulative distance via Haversine if needed
+    let cumDist = 0;
+    for (let i = 0; i < rawRows.length; i++) {
+      if (i > 0) {
+        cumDist += haversineDist(rawRows[i - 1].lat, rawRows[i - 1].lon, rawRows[i].lat, rawRows[i].lon);
+      }
+      if (!isFinite(rawRows[i].dist)) {
+        rawRows[i].dist = cumDist;
+      }
+      if (!isFinite(rawRows[i].speed) && i > 0) {
+        const dt = rawRows[i].time - rawRows[i - 1].time;
+        const dd = rawRows[i].dist - rawRows[i - 1].dist;
+        rawRows[i].speed = dt > 0.01 ? (dd / dt) * 3.6 : 0;
+      } else if (!isFinite(rawRows[i].speed)) {
+        rawRows[i].speed = 0;
+      }
+    }
+
+    // Group into laps
+    const lapsMap = new Map();
+    const hasValidLapCol = rawRows.some(r => r.lap !== null && r.lap >= 0);
+
+    if (hasValidLapCol) {
+      for (const r of rawRows) {
+        if (r.lap === null || r.lap < 0) continue;
+        if (!lapsMap.has(r.lap)) lapsMap.set(r.lap, []);
+        lapsMap.get(r.lap).push(r);
+      }
+    }
+
+    if (lapsMap.size === 0) {
+      lapsMap.set(1, rawRows);
+    }
+
+    // Build lap summaries & detect best complete lap
+    const lapEntries = [];
+    const sortedKeys = Array.from(lapsMap.keys()).sort((a, b) => a - b);
+    for (const k of sortedKeys) {
+      const seg = lapsMap.get(k);
+      if (seg.length < 15) continue;
+      const duration = seg[seg.length - 1].time - seg[0].time;
+      const distSpan = seg[seg.length - 1].dist - seg[0].dist;
+      if (duration <= 1 || distSpan <= 50) continue;
+      lapEntries.push({
+        key: String(k),
+        lapNum: k,
+        rows: seg,
+        duration,
+        distSpan
+      });
+    }
+
+    if (lapEntries.length === 0) {
+      throw new Error('有効なラップを抽出できませんでした。');
+    }
+
+    // Determine median lap distance among laps > 500m to reject partial out/in laps
+    const longLaps = lapEntries.filter(l => l.distSpan > 500);
+    let bestKey = lapEntries[0].key;
+
+    if (longLaps.length > 0) {
+      const dists = longLaps.map(l => l.distSpan).sort((a, b) => a - b);
+      const medianDist = dists[Math.floor(dists.length / 2)];
+      // Exclude first & last if >= 3 laps AND distance matches typical full lap
+      const candidatePool = longLaps.length >= 3
+        ? longLaps.slice(1, -1)
+        : longLaps;
+
+      const completeLaps = candidatePool.filter(l =>
+        l.distSpan >= medianDist * 0.85 &&
+        l.distSpan <= medianDist * 1.15 &&
+        l.duration >= 15
+      );
+      const finalPool = completeLaps.length > 0 ? completeLaps : candidatePool;
+      let minDur = Infinity;
+      for (const l of finalPool) {
+        if (l.duration < minDur) {
+          minDur = l.duration;
+          bestKey = l.key;
+        }
+      }
+    }
+
     return {
-      time: p1.time + (p2.time - p1.time) * u,
-      lat: p1.lat + (p2.lat - p1.lat) * u,
-      lon: p1.lon + (p2.lon - p1.lon) * u
+      fileName,
+      laps: lapEntries,
+      bestKey
     };
   }
 
-  // Smoothed display values for ultra-fluid needles
-  const smooth = { lean: 0, speed: 0, latG: 0, longG: 0 };
+  // Normalize a single selected lap into t=0, dist=0, local XY, theoretical lean & longG
+  function buildNormalizedLap(rawRows, origin) {
+    const t0 = rawRows[0].time;
+    const d0 = rawRows[0].dist;
 
-  /* =========================================================
-   * 5. CANVAS RESIZE HELPER (HiDPI Ready)
-   * ========================================================= */
-  const canvases = {
-    lean: document.getElementById('leanCanvas'),
-    tire: document.getElementById('tireCanvas'),
-    map: document.getElementById('mapCanvas'),
-    graph: document.getElementById('graphCanvas')
-  };
-  const ctxs = {};
-  Object.keys(canvases).forEach(k => ctxs[k] = canvases[k].getContext('2d'));
-
-  function resizeAllCanvases() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    Object.values(canvases).forEach(c => {
-      const rect = c.parentElement.getBoundingClientRect();
-      c.width = Math.max(100, Math.floor(rect.width * dpr));
-      c.height = Math.max(100, Math.floor(rect.height * dpr));
+    const pts = rawRows.map(r => {
+      const xy = latLonToXY(r.lat, r.lon, origin);
+      return {
+        time: Math.max(0, r.time - t0),
+        dist: Math.max(0, r.dist - d0),
+        lat: r.lat,
+        lon: r.lon,
+        x: xy.x,
+        y: xy.y,
+        speed: Math.max(0, r.speed),
+        leanRaw: r.leanRaw,
+        longGRaw: r.longGRaw,
+        lean: 0,
+        longG: 0
+      };
     });
-  }
-  window.addEventListener('resize', resizeAllCanvases);
 
-  /* =========================================================
-   * 6. RENDERER 1: MOTOGP BROADCAST LEAN ANGLE GAUGE
-   * ========================================================= */
-  function drawLeanGauge(leanDeg) {
-    const c = canvases.lean;
-    const ctx = ctxs.lean;
-    const w = c.width, h = c.height;
+    // Ensure strictly non-decreasing distance
+    for (let i = 1; i < pts.length; i++) {
+      if (pts[i].dist < pts[i - 1].dist) {
+        pts[i].dist = pts[i - 1].dist + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+      }
+    }
+
+    const hasLeanCol = pts.filter(p => isFinite(p.leanRaw) && Math.abs(p.leanRaw) > 0.5).length > pts.length * 0.1;
+    const hasLongGCol = pts.filter(p => isFinite(p.longGRaw) && Math.abs(p.longGRaw) > 0.05).length > pts.length * 0.1;
+
+    // Compute headings & theoretical lean / longitudinal G
+    const headings = new Array(pts.length).fill(0);
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[Math.max(0, i - 1)];
+      const b = pts[Math.min(pts.length - 1, i + 1)];
+      headings[i] = Math.atan2(b.y - a.y, b.x - a.x);
+    }
+
+    const leanCalc = new Array(pts.length).fill(0);
+    const longGCalc = new Array(pts.length).fill(0);
+
+    for (let i = 0; i < pts.length; i++) {
+      const i0 = Math.max(0, i - 1);
+      const i1 = Math.min(pts.length - 1, i + 1);
+      const dt = pts[i1].time - pts[i0].time;
+
+      if (hasLeanCol && isFinite(pts[i].leanRaw)) {
+        leanCalc[i] = pts[i].leanRaw;
+      } else if (dt > 0.01) {
+        let dTheta = headings[i1] - headings[i0];
+        while (dTheta > Math.PI) dTheta -= 2 * Math.PI;
+        while (dTheta < -Math.PI) dTheta += 2 * Math.PI;
+        const yawRate = dTheta / dt; // rad/s (CCW positive = Left lean negative)
+        const vMs = pts[i].speed / 3.6;
+        const latAccel = vMs * yawRate;
+        // Convention: Right turn = positive (+), Left turn = negative (-)
+        const phi = -Math.atan2(latAccel, G_ACCEL) * RAD2DEG;
+        leanCalc[i] = clamp(phi, -63, 63);
+      }
+
+      if (hasLongGCol && isFinite(pts[i].longGRaw)) {
+        longGCalc[i] = pts[i].longGRaw;
+      } else if (dt > 0.01) {
+        const dv = (pts[i1].speed - pts[i0].speed) / 3.6;
+        longGCalc[i] = clamp((dv / dt) / G_ACCEL, -1.6, 1.2);
+      }
+    }
+
+    const leanSmooth = smoothArray(leanCalc, state.smoothWindow);
+    const longGSmooth = smoothArray(longGCalc, Math.max(3, state.smoothWindow));
+
+    for (let i = 0; i < pts.length; i++) {
+      pts[i].lean = leanSmooth[i];
+      pts[i].longG = longGSmooth[i];
+    }
+
+    return pts;
+  }
+
+  // =========================================================
+  // Built-in Demo Generator (Sodegaura-like 2.4km circuit)
+  // =========================================================
+  function generateDemoTrack() {
+    const waypoints = [
+      [0, 0], [180, 120], [340, 230], [430, 290], [490, 260],
+      [510, 180], [470, 90], [410, 30], [350, 70], [290, 140],
+      [220, 100], [190, 10], [270, -70], [380, -140], [320, -210],
+      [180, -170], [80, -90], [-40, -130], [-110, -70], [-70, -30], [0, 0]
+    ];
+
+    // Dense Catmull-Rom closed loop
+    const dense = [];
+    const N = waypoints.length - 1;
+    const subSteps = 22;
+    for (let i = 0; i < N; i++) {
+      const p0 = waypoints[(i - 1 + N) % N];
+      const p1 = waypoints[i];
+      const p2 = waypoints[(i + 1) % N];
+      const p3 = waypoints[(i + 2) % N];
+      for (let s = 0; s < subSteps; s++) {
+        const t = s / subSteps;
+        dense.push({
+          x: catmullRom(p0[0], p1[0], p2[0], p3[0], t),
+          y: catmullRom(p0[1], p1[1], p2[1], p3[1], t)
+        });
+      }
+    }
+
+    // Scale to ~2436m
+    let rawLen = 0;
+    for (let i = 1; i < dense.length; i++) {
+      rawLen += Math.hypot(dense[i].x - dense[i - 1].x, dense[i].y - dense[i - 1].y);
+    }
+    const scale = 2436 / rawLen;
+    dense.forEach(p => { p.x *= scale; p.y *= scale; });
+
+    function makeSession(paceFactor) {
+      const origin = state.refOrigin;
+      const R = 6371000;
+      const rows = [];
+      let t = 0;
+      let dist = 0;
+
+      // Estimate curvature for realistic speed profile
+      const curv = dense.map((p, i) => {
+        const a = dense[(i - 2 + dense.length) % dense.length];
+        const b = dense[(i + 2) % dense.length];
+        const v1x = p.x - a.x, v1y = p.y - a.y;
+        const v2x = b.x - p.x, v2y = b.y - p.y;
+        const cross = v1x * v2y - v1y * v2x;
+        const dot = v1x * v2x + v1y * v2y;
+        const ang = Math.atan2(cross, dot);
+        const seg = Math.hypot(v1x, v1y) + Math.hypot(v2x, v2y);
+        return seg > 0.1 ? Math.abs(ang) / (seg * 0.5) : 0;
+      });
+      const curvSmooth = smoothArray(curv, 11);
+
+      for (let i = 0; i < dense.length; i++) {
+        if (i > 0) {
+          const dd = Math.hypot(dense[i].x - dense[i - 1].x, dense[i].y - dense[i - 1].y);
+          dist += dd;
+          const maxCornerV = Math.sqrt((1.15 * G_ACCEL) / Math.max(curvSmooth[i], 0.002));
+          const spdMs = clamp(maxCornerV, 16, 56) * paceFactor;
+          t += dd / spdMs;
+        }
+        const maxCornerV = Math.sqrt((1.15 * G_ACCEL) / Math.max(curvSmooth[i], 0.002));
+        const spdKmh = clamp(maxCornerV, 16, 56) * paceFactor * 3.6;
+
+        const lat = origin.lat + (dense[i].y / R) * RAD2DEG;
+        const lon = origin.lon + (dense[i].x / (R * Math.cos(origin.lat * DEG2RAD))) * RAD2DEG;
+        rows.push({
+          time: t,
+          lap: 1,
+          dist,
+          lat,
+          lon,
+          speed: spdKmh,
+          leanRaw: NaN,
+          longGRaw: NaN
+        });
+      }
+      return {
+        fileName: paceFactor >= 1 ? 'DEMO Session A' : 'DEMO Session B',
+        bestKey: '1',
+        laps: [{
+          key: '1',
+          lapNum: 1,
+          rows,
+          duration: rows[rows.length - 1].time,
+          distSpan: rows[rows.length - 1].dist
+        }]
+      };
+    }
+
+    state.rawA = makeSession(1.0);
+    state.rawB = makeSession(0.975);
+    state.selectedLapKeyA = state.rawA.bestKey;
+    state.selectedLapKeyB = state.rawB.bestKey;
+    rebuildActiveLaps();
+  }
+
+  // =========================================================
+  // Rebuild Active Laps, Bounds & UI Selectors
+  // =========================================================
+  function populateLapSelect(selectEl, rawObj, selectedKey) {
+    selectEl.innerHTML = '';
+    if (!rawObj) return;
+    for (const l of rawObj.laps) {
+      const opt = document.createElement('option');
+      opt.value = l.key;
+      const isBest = l.key === rawObj.bestKey ? ' ★BEST' : '';
+      opt.textContent = `Lap ${l.lapNum} — ${formatTime(l.duration)} (${Math.round(l.distSpan)}m)${isBest}`;
+      if (l.key === selectedKey) opt.selected = true;
+      selectEl.appendChild(opt);
+    }
+  }
+
+  function rebuildActiveLaps() {
+    if (!state.rawA) return;
+    const entryA = state.rawA.laps.find(l => l.key === state.selectedLapKeyA) || state.rawA.laps[0];
+    state.selectedLapKeyA = entryA.key;
+
+    // Use Session A's start point as shared GPS origin so A & B align pixel-for-pixel
+    state.refOrigin = { lat: entryA.rows[0].lat, lon: entryA.rows[0].lon };
+    state.lapA = buildNormalizedLap(entryA.rows, state.refOrigin);
+
+    if (state.rawB) {
+      const entryB = state.rawB.laps.find(l => l.key === state.selectedLapKeyB) || state.rawB.laps[0];
+      state.selectedLapKeyB = entryB.key;
+      state.lapB = buildNormalizedLap(entryB.rows, state.refOrigin);
+      el.lapBadgeB.textContent = `B: L${entryB.lapNum}${entryB.key === state.rawB.bestKey ? '★' : ''}`;
+    } else {
+      state.lapB = [];
+    }
+
+    el.lapBadgeA.textContent = `A: L${entryA.lapNum}${entryA.key === state.rawA.bestKey ? '★' : ''}`;
+    const totalDist = state.lapA[state.lapA.length - 1]?.dist || 0;
+    const totalTime = state.lapA[state.lapA.length - 1]?.time || 0;
+    el.valTrackDist.textContent = Math.round(totalDist);
+    el.txtTotTime.textContent = formatTime(totalTime);
+    el.hudSessionMeta.textContent = `${state.rawA.fileName.slice(0, 18)}`;
+
+    // Compute map bounding box
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    const allPts = state.lapB.length ? state.lapA.concat(state.lapB) : state.lapA;
+    for (const p of allPts) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+    state.mapBounds = { minX, maxX, minY, maxY };
+
+    populateLapSelect(el.selLapA, state.rawA, state.selectedLapKeyA);
+    populateLapSelect(el.selLapB, state.rawB, state.selectedLapKeyB);
+
+    state.curTime = 0;
+    resetPeaks();
+  }
+
+  function resetPeaks() {
+    state.peakLeftA = 0;
+    state.peakRightA = 0;
+    state.peakLeftB = 0;
+    state.peakRightB = 0;
+    state.treadBins.fill(0);
+    state.sparks = [];
+  }
+
+  // =========================================================
+  // Canvas Sizing Helper (HiDPI crisp rendering)
+  // =========================================================
+  function fitCanvas(canvas) {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    const w = Math.max(200, Math.floor(rect.width * dpr));
+    const h = Math.max(120, Math.floor(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w: rect.width, h: rect.height };
+  }
+
+  // =========================================================
+  // 1. Draw MotoGP Lean Angle Gauge & Bike Silhouette
+  // =========================================================
+  function drawLeanHUD(sA, sB) {
+    const { ctx, w, h } = fitCanvas(el.leanCanvas);
     ctx.clearRect(0, 0, w, h);
 
     const cx = w * 0.5;
-    const cy = h * 0.72;
-    const radius = Math.min(w * 0.42, h * 0.62);
+    const cy = h * 0.80;
+    const radius = Math.min(w * 0.40, h * 0.68);
+    const maxDeg = 65;
 
-    // Angle mapping: 0 deg = -PI/2 (top). -65 deg = -PI/2 - 65deg, +65 deg = -PI/2 + 65deg
-    const deg2rad = d => (d - 90) * Math.PI / 180;
-    const maxRange = 65;
+    // Background radial arc (-65° to +65° from vertical top -PI/2)
+    const startAng = -Math.PI / 2 - maxDeg * DEG2RAD;
+    const endAng = -Math.PI / 2 + maxDeg * DEG2RAD;
 
-    // 1. Background Arc Track
-    ctx.save();
-    ctx.lineCap = 'butt';
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(cx, cy, radius, deg2rad(-maxRange), deg2rad(maxRange));
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
-    ctx.lineWidth = 18 * dpr;
+    ctx.arc(cx, cy, radius, startAng, endAng);
+    ctx.strokeStyle = 'rgba(255,255,255,0.09)';
+    ctx.lineWidth = 14;
     ctx.stroke();
 
-    // 2. Color-coded subtle zone rails (outer rim)
-    const zones = [
-      { from: -65, to: -45, col: 'rgba(255, 42, 85, 0.45)' },
-      { from: -45, to: -30, col: 'rgba(255, 179, 0, 0.4)' },
-      { from: -30, to: 30,  col: 'rgba(0, 229, 255, 0.25)' },
-      { from: 30,  to: 45,  col: 'rgba(255, 179, 0, 0.4)' },
-      { from: 45,  to: 65,  col: 'rgba(255, 42, 85, 0.45)' }
-    ];
-    zones.forEach(z => {
+    // Tick marks every 15 deg
+    for (let deg = -60; deg <= 60; deg += 15) {
+      const a = -Math.PI / 2 + deg * DEG2RAD;
+      const rIn = radius - 14;
+      const rOut = radius + 12;
       ctx.beginPath();
-      ctx.arc(cx, cy, radius + 12 * dpr, deg2rad(z.from), deg2rad(z.to));
-      ctx.strokeStyle = z.col;
-      ctx.lineWidth = 3 * dpr;
+      ctx.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
+      ctx.lineTo(cx + Math.cos(a) * rOut, cy + Math.sin(a) * rOut);
+      ctx.strokeStyle = deg === 0 ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.18)';
+      ctx.lineWidth = deg === 0 ? 2 : 1.2;
       ctx.stroke();
-    });
 
-    // 3. Active Sweeping Arc from 0 to leanDeg
-    const absLean = Math.abs(leanDeg);
-    let arcCol = '#00e5ff';
-    if (absLean >= 45) arcCol = '#ff2a55';
-    else if (absLean >= 30) arcCol = '#ffb300';
-
-    if (absLean > 0.3) {
-      ctx.beginPath();
-      if (leanDeg < 0) {
-        ctx.arc(cx, cy, radius, deg2rad(leanDeg), deg2rad(0));
-      } else {
-        ctx.arc(cx, cy, radius, deg2rad(0), deg2rad(leanDeg));
-      }
-      ctx.strokeStyle = arcCol;
-      ctx.lineWidth = 18 * dpr;
-      ctx.shadowColor = arcCol;
-      ctx.shadowBlur = 16 * dpr;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
+      const rTxt = radius + 24;
+      ctx.fillStyle = '#8a9bb8';
+      ctx.font = '700 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`${Math.abs(deg)}°`, cx + Math.cos(a) * rTxt, cy + Math.sin(a) * rTxt);
     }
 
-    // 4. Degree Tick Marks & Labels
-    ctx.font = `700 ${10 * dpr}px ${getComputedStyle(document.body).fontFamily}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    for (let d = -60; d <= 60; d += 5) {
-      const isMajor = d % 15 === 0;
-      const rad = deg2rad(d);
-      const rIn = radius - (isMajor ? 14 : 10) * dpr;
-      const rOut = radius + (isMajor ? 10 : 6) * dpr;
+    // Session B arc (thin purple outer ring)
+    if (state.compare && sB) {
+      const aB = -Math.PI / 2 + clamp(sB.lean, -maxDeg, maxDeg) * DEG2RAD;
       ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(rad) * rIn, cy + Math.sin(rad) * rIn);
-      ctx.lineTo(cx + Math.cos(rad) * rOut, cy + Math.sin(rad) * rOut);
-      ctx.strokeStyle = isMajor ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.22)';
-      ctx.lineWidth = (isMajor ? 2 : 1) * dpr;
+      ctx.arc(cx, cy, radius + 10, -Math.PI / 2, aB, sB.lean < 0);
+      ctx.strokeStyle = 'rgba(192, 132, 252, 0.75)';
+      ctx.lineWidth = 4;
       ctx.stroke();
-
-      if (isMajor) {
-        const rTxt = radius + 24 * dpr;
-        ctx.fillStyle = Math.abs(d) >= 45 ? '#ff5577' : 'rgba(255,255,255,0.6)';
-        ctx.fillText(`${Math.abs(d)}°`, cx + Math.cos(rad) * rTxt, cy + Math.sin(rad) * rTxt);
-      }
     }
 
-    // 5. Peak Hold Markers (Max Left & Max Right)
-    const drawPeak = (angleDeg) => {
-      if (Math.abs(angleDeg) < 2) return;
-      const rad = deg2rad(angleDeg);
-      const px = cx + Math.cos(rad) * (radius - 1 * dpr);
-      const py = cy + Math.sin(rad) * (radius - 1 * dpr);
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(rad + Math.PI / 2);
-      ctx.fillStyle = '#ff2a55';
-      ctx.shadowColor = '#ff2a55';
-      ctx.shadowBlur = 8 * dpr;
+    // Session A live lean arc
+    const leanA = clamp(sA.lean, -maxDeg, maxDeg);
+    const aA = -Math.PI / 2 + leanA * DEG2RAD;
+    const absA = Math.abs(leanA);
+    const grad = ctx.createLinearGradient(cx - radius, cy, cx + radius, cy);
+    grad.addColorStop(0, '#ff2e5b');
+    grad.addColorStop(0.25, '#ffb300');
+    grad.addColorStop(0.5, '#00e5ff');
+    grad.addColorStop(0.75, '#ffb300');
+    grad.addColorStop(1, '#ff2e5b');
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, -Math.PI / 2, aA, leanA < 0);
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = 14;
+    ctx.stroke();
+
+    // Peak markers for A
+    const drawPeakTick = (deg, color) => {
+      if (Math.abs(deg) < 1) return;
+      const a = -Math.PI / 2 + clamp(deg, -maxDeg, maxDeg) * DEG2RAD;
       ctx.beginPath();
-      ctx.moveTo(0, -10 * dpr);
-      ctx.lineTo(-5 * dpr, 8 * dpr);
-      ctx.lineTo(5 * dpr, 8 * dpr);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
+      ctx.moveTo(cx + Math.cos(a) * (radius - 10), cy + Math.sin(a) * (radius - 10));
+      ctx.lineTo(cx + Math.cos(a) * (radius + 10), cy + Math.sin(a) * (radius + 10));
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.stroke();
     };
-    drawPeak(-state.peakLeft);
-    drawPeak(state.peakRight);
+    drawPeakTick(-state.peakLeftA, '#ff2e5b');
+    drawPeakTick(state.peakRightA, '#ff2e5b');
 
-    // 6. Ground Horizon Line & Dynamic Shadow
-    const groundY = cy + 28 * dpr;
-    const gradGround = ctx.createLinearGradient(cx - radius, groundY, cx + radius, groundY);
-    gradGround.addColorStop(0, 'rgba(255,255,255,0)');
-    gradGround.addColorStop(0.5, 'rgba(0,229,255,0.35)');
-    gradGround.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.strokeStyle = gradGround;
-    ctx.lineWidth = 2 * dpr;
+    // Ground horizon line
     ctx.beginPath();
-    ctx.moveTo(cx - radius * 0.9, groundY);
-    ctx.lineTo(cx + radius * 0.9, groundY);
+    ctx.moveTo(cx - radius * 0.95, cy + 6);
+    ctx.lineTo(cx + radius * 0.95, cy + 6);
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Dynamic shadow beneath bike
-    const shadowOffset = (leanDeg / 60) * 32 * dpr;
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-    ctx.beginPath();
-    ctx.ellipse(cx + shadowOffset, groundY + 2 * dpr, (26 + absLean * 0.4) * dpr, 5 * dpr, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // 7. MotoGP Rear-View Bike & Rider Silhouette
-    const scale = (radius / 120);
+    // Rear-view Bike + Hanging-off Rider silhouette
     ctx.save();
-    ctx.translate(cx, groundY);
-    ctx.rotate(leanDeg * Math.PI / 180);
-    ctx.scale(scale, scale);
+    ctx.translate(cx, cy + 5);
+    ctx.rotate(leanA * DEG2RAD);
 
-    // Rear Tire
-    ctx.fillStyle = '#141820';
-    ctx.strokeStyle = '#3a465c';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.roundRect(-13, -36, 26, 36, 11);
-    ctx.fill();
-    ctx.stroke();
+    const bikeScale = Math.min(1, radius / 115);
+    ctx.scale(bikeScale, bikeScale);
 
-    // Swingarm & Exhaust
-    ctx.fillStyle = '#252f42';
-    ctx.fillRect(-16, -42, 32, 8);
-    ctx.fillStyle = '#9aa8c0';
-    ctx.beginPath();
-    ctx.ellipse(15, -36, 4, 6, 0.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Tail Fairing (Sharp Sportbike Tail)
-    ctx.fillStyle = '#1c2434';
-    ctx.strokeStyle = arcCol;
+    // Rear tire
+    ctx.fillStyle = '#1d2638';
+    ctx.strokeStyle = '#60759c';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(-18, -50);
-    ctx.lineTo(-10, -76);
-    ctx.lineTo(10, -76);
-    ctx.lineTo(18, -50);
-    ctx.closePath();
+    ctx.roundRect(-13, -34, 26, 34, 9);
     ctx.fill();
     ctx.stroke();
 
-    // Tail Light Glow
-    ctx.fillStyle = '#ff2a55';
-    ctx.shadowColor = '#ff2a55';
-    ctx.shadowBlur = 10;
-    ctx.fillRect(-7, -72, 14, 4);
-    ctx.shadowBlur = 0;
-
-    // Rider Hang-off Shift proportional to lean angle
-    const hangX = (leanDeg / 55) * 18;
-    ctx.save();
-    ctx.translate(hangX, 0);
-
-    // Rider Torso / Leather Suit
-    ctx.fillStyle = '#e2e8f0';
+    // Tail cowl & frame
+    ctx.fillStyle = '#00e5ff';
     ctx.beginPath();
-    ctx.moveTo(-17, -70);
-    ctx.quadraticCurveTo(-20, -98, -12, -108);
-    ctx.lineTo(12, -108);
-    ctx.quadraticCurveTo(20, -98, 17, -70);
+    ctx.moveTo(-14, -36);
+    ctx.lineTo(-9, -64);
+    ctx.lineTo(9, -64);
+    ctx.lineTo(14, -36);
     ctx.closePath();
     ctx.fill();
 
-    // Racing Hump Accent
-    ctx.fillStyle = arcCol;
+    // Exhaust muffler (right side)
+    ctx.fillStyle = '#94a3b8';
     ctx.beginPath();
-    ctx.ellipse(0, -94, 7, 11, 0, 0, Math.PI * 2);
+    ctx.roundRect(12, -38, 6, 18, 3);
     ctx.fill();
 
+    // Rider body hanging off toward inside of turn
+    const hang = clamp(leanA / 45, -1, 1) * 18;
+    // Torso
+    ctx.fillStyle = '#e8eefc';
+    ctx.beginPath();
+    ctx.ellipse(hang, -80, 14, 18, hang * 0.015, 0, Math.PI * 2);
+    ctx.fill();
     // Helmet
-    ctx.fillStyle = '#0b0f17';
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2;
+    ctx.fillStyle = '#ff2e5b';
     ctx.beginPath();
-    ctx.arc(0, -118, 13, 0, Math.PI * 2);
+    ctx.arc(hang * 1.15, -104, 11, 0, Math.PI * 2);
     ctx.fill();
-    ctx.stroke();
+    // Visor reflection
+    ctx.fillStyle = '#0b1220';
+    ctx.beginPath();
+    ctx.arc(hang * 1.15, -104, 6, 0.2, Math.PI - 0.2);
+    ctx.fill();
 
-    // Knee out on inside of corner
-    if (absLean > 12) {
-      const dir = Math.sign(leanDeg);
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 7;
-      ctx.lineCap = 'round';
+    // Inside knee out when leaning > 20 deg
+    if (absA > 20) {
+      const side = Math.sign(leanA);
+      ctx.strokeStyle = '#e8eefc';
+      ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.moveTo(dir * 12, -68);
-      ctx.lineTo(dir * (26 + Math.min(12, absLean * 0.25)), -54);
+      ctx.moveTo(hang * 0.7, -66);
+      ctx.lineTo(side * (24 + Math.min(absA, 55) * 0.2), -44);
       ctx.stroke();
+      // Knee slider puck
+      ctx.fillStyle = absA >= 48 ? '#ffb300' : '#ff2e5b';
+      ctx.beginPath();
+      ctx.arc(side * (27 + Math.min(absA, 55) * 0.2), -42, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
 
-      // Knee Slider Spark / Proximity Glow above 50°
-      if (absLean >= 48) {
-        const kx = dir * (28 + Math.min(12, absLean * 0.25));
-        const ky = -52;
-        ctx.fillStyle = '#ffb300';
-        ctx.shadowColor = '#ff2a55';
-        ctx.shadowBlur = 16;
+    // Knee-down spark particles >= 48°
+    if (absA >= 48 && state.playing) {
+      const side = Math.sign(leanA);
+      const sx = cx + side * (radius * 0.42);
+      const sy = cy + 4;
+      for (let k = 0; k < 2; k++) {
+        state.sparks.push({
+          x: sx,
+          y: sy,
+          vx: -side * (1.2 + Math.random() * 2.5),
+          vy: -(0.8 + Math.random() * 2.2),
+          life: 1.0
+        });
+      }
+    }
+    for (let i = state.sparks.length - 1; i >= 0; i--) {
+      const sp = state.sparks[i];
+      sp.x += sp.vx;
+      sp.y += sp.vy;
+      sp.vy += 0.12;
+      sp.life -= 0.06;
+      if (sp.life <= 0) {
+        state.sparks.splice(i, 1);
+      } else {
+        ctx.fillStyle = `rgba(255, ${Math.floor(170 + 85 * sp.life)}, 40, ${sp.life})`;
         ctx.beginPath();
-        ctx.arc(kx, ky, 4.5, 0, Math.PI * 2);
+        ctx.arc(sp.x, sp.y, 2.2 * sp.life, 0, Math.PI * 2);
         ctx.fill();
-        ctx.shadowBlur = 0;
       }
     }
 
-    ctx.restore(); // end rider hang-off
-    ctx.restore(); // end bike rotation
-
-    // 8. Center Digital Lean Readout (Bottom)
-    ctx.fillStyle = '#ffffff';
-    ctx.font = `900 ${18 * dpr}px ${getComputedStyle(document.body).fontFamily}`;
+    // Center big lean readout
+    const dirLabel = absA < 1 ? 'STRAIGHT' : (leanA > 0 ? 'RIGHT' : 'LEFT');
+    ctx.fillStyle = absA >= 48 ? '#ffb300' : '#e8eefc';
+    ctx.font = '900 22px sans-serif';
     ctx.textAlign = 'center';
-    const dirStr = Math.abs(leanDeg) < 0.5 ? '' : (leanDeg < 0 ? ' L' : ' R');
-    ctx.fillText(`${absLean.toFixed(1)}°${dirStr}`, cx, groundY + 24 * dpr);
-    ctx.restore();
+    ctx.fillText(`${absA.toFixed(1)}°`, cx, 28);
+    ctx.fillStyle = '#8a9bb8';
+    ctx.font = '800 10px sans-serif';
+    ctx.fillText(dirLabel, cx, 44);
   }
 
-  /* =========================================================
-   * 7. RENDERER 2: REAL-TIME TIRE CONTACT & TREAD HEATMAP
-   * ========================================================= */
-  function drawTireContact(leanDeg, longG) {
-    const c = canvases.tire;
-    const ctx = ctxs.tire;
-    const w = c.width, h = c.height;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // =========================================================
+  // 2. Draw Real-time Rear Tire Contact Patch & Tread Usage
+  // =========================================================
+  function drawTireVisualizer(sA) {
+    const { ctx, w, h } = fitCanvas(el.tireCanvas);
     ctx.clearRect(0, 0, w, h);
 
     const cx = w * 0.5;
     const roadY = h * 0.78;
-    const tireR = Math.min(w * 0.34, h * 0.52);
-    const maxAng = state.maxTireAngle; // e.g., 56 deg
+    const tireR = Math.min(w * 0.28, h * 0.56);
+    const maxEdge = state.maxEdgeDeg;
+    const lean = clamp(sA.lean, -62, 62);
 
-    // Update Tread Heatmap
-    const binIdx = Math.round(leanDeg) + 65;
-    if (binIdx >= 0 && binIdx < state.treadHeat.length) {
-      state.treadHeat[binIdx] = Math.min(1, state.treadHeat[binIdx] + 0.08);
-      if (binIdx > 0) state.treadHeat[binIdx - 1] = Math.min(1, state.treadHeat[binIdx - 1] + 0.04);
-      if (binIdx < 130) state.treadHeat[binIdx + 1] = Math.min(1, state.treadHeat[binIdx + 1] + 0.04);
-    }
+    // Estimate rear load from longitudinal G (accel shifts load to rear, braking unloads rear)
+    const rearLoadPct = clamp(Math.round(52 + sA.longG * 34), 18, 92);
 
-    // Road Surface
-    ctx.save();
-    ctx.fillStyle = '#121722';
-    ctx.fillRect(0, roadY, w, h - roadY);
+    // Road line
+    ctx.beginPath();
+    ctx.moveTo(20, roadY);
+    ctx.lineTo(w - 20, roadY);
     ctx.strokeStyle = 'rgba(255,255,255,0.22)';
-    ctx.lineWidth = 2 * dpr;
-    ctx.beginPath();
-    ctx.moveTo(16 * dpr, roadY);
-    ctx.lineTo(w - 16 * dpr, roadY);
+    ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Tire center sits at roadY - tireR so bottom of tire kisses roadY
-    const tireCy = roadY - tireR;
-
-    // Draw Tilting Tire Cross-Section
+    // Tire center sits at (cx, roadY - tireR) and rotates by -lean so contact point stays at bottom
+    const ty = roadY - tireR;
     ctx.save();
-    ctx.translate(cx, tireCy);
-    // Rotate tire opposite to lean so contact point stays at bottom (PI/2)
-    const leanRad = leanDeg * Math.PI / 180;
-    ctx.rotate(-leanRad);
+    ctx.translate(cx, ty);
+    ctx.rotate(-lean * DEG2RAD);
 
-    // Tire Carcass (Inner Rim + Sidewall)
+    // Inner rim
     ctx.beginPath();
-    ctx.arc(0, 0, tireR, 0.15 * Math.PI, 0.85 * Math.PI);
-    ctx.lineTo(-tireR * 0.65, -tireR * 0.35);
-    ctx.lineTo(tireR * 0.65, -tireR * 0.35);
-    ctx.closePath();
-    ctx.fillStyle = '#161b26';
+    ctx.arc(0, 0, tireR * 0.58, 0, Math.PI * 2);
+    ctx.fillStyle = '#0d1422';
+    ctx.strokeStyle = '#2c3d5e';
+    ctx.lineWidth = 2;
     ctx.fill();
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 3 * dpr;
     ctx.stroke();
 
-    // Rim Center Hub
+    // Base rubber profile arc (-maxEdge..+maxEdge around bottom +PI/2)
+    const aStart = Math.PI / 2 - maxEdge * DEG2RAD;
+    const aEnd = Math.PI / 2 + maxEdge * DEG2RAD;
     ctx.beginPath();
-    ctx.arc(0, -tireR * 0.05, tireR * 0.42, 0, Math.PI * 2);
-    ctx.fillStyle = '#0b0e14';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(0,229,255,0.25)';
-    ctx.lineWidth = 2 * dpr;
+    ctx.arc(0, 0, tireR, aStart, aEnd);
+    ctx.strokeStyle = '#25324a';
+    ctx.lineWidth = 14;
+    ctx.lineCap = 'butt';
     ctx.stroke();
 
-    // Draw Tread Usage Heatmap along the tire arc (bottom is PI/2)
-    // Angle `a` on tire: 0 deg = PI/2, +leanDeg = PI/2 + leanRad
-    for (let deg = -maxAng; deg <= maxAng; deg += 2) {
-      const heat = state.treadHeat[deg + 65];
-      if (heat > 0.02) {
-        const a1 = Math.PI / 2 + (deg - 1.2) * Math.PI / 180;
-        const a2 = Math.PI / 2 + (deg + 1.2) * Math.PI / 180;
-        ctx.beginPath();
-        ctx.arc(0, 0, tireR - 2 * dpr, a1, a2);
-        ctx.strokeStyle = `rgba(255, 179, 0, ${0.2 + heat * 0.65})`;
-        ctx.lineWidth = 7 * dpr;
-        ctx.stroke();
-      }
+    // Cumulative used tread heatmap along tire arc
+    for (let deg = -maxEdge; deg <= maxEdge; deg++) {
+      const hit = state.treadBins[deg + 65];
+      if (hit <= 0.01) continue;
+      const a0 = Math.PI / 2 + (deg - 0.6) * DEG2RAD;
+      const a1 = Math.PI / 2 + (deg + 0.6) * DEG2RAD;
+      const intensity = clamp(hit, 0.25, 1);
+      ctx.beginPath();
+      ctx.arc(0, 0, tireR, a0, a1);
+      ctx.strokeStyle = `rgba(255, ${Math.round(185 - intensity * 85)}, 15, ${0.4 + intensity * 0.6})`;
+      ctx.lineWidth = 12;
+      ctx.stroke();
     }
 
-    // Tread Edge Limit Markers (Left & Right)
-    [-maxAng, maxAng].forEach(edgeDeg => {
-      const a = Math.PI / 2 + edgeDeg * Math.PI / 180;
+    // Edge markers (L EDGE / R EDGE)
+    [-maxEdge, maxEdge].forEach(ed => {
+      const a = Math.PI / 2 + ed * DEG2RAD;
       ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * (tireR - 10 * dpr), Math.sin(a) * (tireR - 10 * dpr));
-      ctx.lineTo(Math.cos(a) * (tireR + 6 * dpr), Math.sin(a) * (tireR + 6 * dpr));
-      ctx.strokeStyle = '#ff2a55';
-      ctx.lineWidth = 2.5 * dpr;
+      ctx.moveTo(Math.cos(a) * (tireR - 10), Math.sin(a) * (tireR - 10));
+      ctx.lineTo(Math.cos(a) * (tireR + 10), Math.sin(a) * (tireR + 10));
+      ctx.strokeStyle = '#ff2e5b';
+      ctx.lineWidth = 2.5;
       ctx.stroke();
     });
 
-    // Centerline tick on tire
-    ctx.beginPath();
-    ctx.moveTo(0, tireR - 12 * dpr);
-    ctx.lineTo(0, tireR + 2 * dpr);
-    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
-    ctx.lineWidth = 1.5 * dpr;
-    ctx.stroke();
+    ctx.restore();
 
-    ctx.restore(); // End tire rotation
-
-    // Active Contact Patch Glow at Road Interface (cx, roadY)
-    // Size & color respond dynamically to Longitudinal G (Accel = Rear Load = Larger Green/Cyan; Brake = Unload = Smaller Orange/Red)
-    const loadFactor = Math.max(0.45, Math.min(1.55, 1.0 + longG * 0.65));
-    const patchW = (24 * loadFactor) * dpr;
-    let patchCol = '#00e5ff';
-    if (longG > 0.15) patchCol = '#a3ff12'; // Acceleration load
-    else if (longG < -0.2) patchCol = '#ff4d2e'; // Hard braking unload
-
+    // Live contact patch glow on the road directly below tire
+    const patchW = 14 + (rearLoadPct / 100) * 26;
+    const patchColor = sA.longG > 0.12 ? '#00e676' : (sA.longG < -0.15 ? '#ff2e5b' : '#ffb300');
     ctx.save();
-    ctx.fillStyle = patchCol;
-    ctx.shadowColor = patchCol;
-    ctx.shadowBlur = 18 * dpr;
+    ctx.shadowColor = patchColor;
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = patchColor;
     ctx.beginPath();
-    ctx.ellipse(cx, roadY, patchW, 5.5 * dpr, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, roadY, patchW, 5.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    // Labels for L / R sides
-    ctx.font = `700 ${11 * dpr}px ${getComputedStyle(document.body).fontFamily}`;
-    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    // Edge labels
+    ctx.fillStyle = '#8a9bb8';
+    ctx.font = '700 10px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`L EDGE (${maxAng}°)`, 12 * dpr, roadY + 20 * dpr);
+    ctx.fillText(`L EDGE (${maxEdge}°)`, 16, h - 12);
     ctx.textAlign = 'right';
-    ctx.fillText(`R EDGE (${maxAng}°)`, w - 12 * dpr, roadY + 20 * dpr);
+    ctx.fillText(`R EDGE (${maxEdge}°)`, w - 16, h - 12);
 
-    // Update Tire Zone Badge & Edge Margin Stats
-    const absL = Math.abs(leanDeg);
-    const side = leanDeg < -2 ? '-LEFT' : (leanDeg > 2 ? '-RIGHT' : '');
-    let zoneTxt = 'CENTER';
-    let badgeCol = 'var(--cyan)';
-    if (absL >= 45) { zoneTxt = `FULL EDGE${side}`; badgeCol = 'var(--crimson)'; }
-    else if (absL >= 30) { zoneTxt = `SHOULDER${side}`; badgeCol = 'var(--amber)'; }
-    else if (absL >= 12) { zoneTxt = `MID${side}`; badgeCol = 'var(--lime)'; }
+    // Update Edge Margin (mm) & Rear Load metrics
+    const halfArcMm = (state.tireWidthMm * 0.56);
+    const unusedLeftMm = Math.max(0, (maxEdge - state.peakLeftA) / maxEdge * halfArcMm);
+    const unusedRightMm = Math.max(0, (maxEdge - state.peakRightA) / maxEdge * halfArcMm);
+    const usedSpan = Math.min(maxEdge, state.peakLeftA) + Math.min(maxEdge, state.peakRightA);
+    const usedPct = Math.round((usedSpan / (maxEdge * 2)) * 100);
 
-    const badge = document.getElementById('tireZoneBadge');
-    badge.textContent = zoneTxt;
-    badge.style.color = badgeCol;
-    badge.style.borderColor = badgeCol;
-
-    // Edge margin in mm (approx arc length from max reached angle to maxTireAngle)
-    const halfTreadMm = state.tireWidthMm * 0.58; // curved half tread width
-    const marginL = Math.max(0, ((maxAng - state.peakLeft) / maxAng) * halfTreadMm);
-    const marginR = Math.max(0, ((maxAng - state.peakRight) / maxAng) * halfTreadMm);
-    document.getElementById('edgeMarginTxt').textContent = `L ${marginL.toFixed(1)}mm / R ${marginR.toFixed(1)}mm`;
-
-    const rearLoadPct = Math.round(Math.max(15, Math.min(95, 50 + longG * 38)));
-    const loadState = longG > 0.15 ? 'ACCEL LOAD' : (longG < -0.2 ? 'BRAKE UNLOAD' : 'NEUTRAL');
-    const loadEl = document.getElementById('rearLoadTxt');
-    loadEl.textContent = `${rearLoadPct}% • ${loadState}`;
-    loadEl.style.color = patchCol;
-
-    ctx.restore();
+    el.valEdgeMargin.textContent = `L ${unusedLeftMm.toFixed(1)}mm / R ${unusedRightMm.toFixed(1)}mm`;
+    el.valTreadPct.textContent = `USED TREAD: ${usedPct}%`;
+    el.valRearLoad.textContent = `${rearLoadPct}%`;
+    el.valRearLoad.style.color = patchColor;
+    el.valLoadState.textContent = sA.longG > 0.12 ? 'ACCEL SQUAT' : (sA.longG < -0.15 ? 'BRAKE UNLOAD' : 'NEUTRAL');
   }
 
-  /* =========================================================
-   * 8. RENDERER 3: INTERACTIVE 2D GPS TRACK MAP
-   * ========================================================= */
-  function drawTrackMap(sampleA, sampleB) {
-    const c = canvases.map;
-    const ctx = ctxs.map;
-    const w = c.width, h = c.height;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // =========================================================
+  // 3. Draw 2D GPS Track Map
+  // =========================================================
+  function drawTrackMap(sA, sB) {
+    const { ctx, w, h } = fitCanvas(el.mapCanvas);
     ctx.clearRect(0, 0, w, h);
 
-    const pts = state.sessionA.points;
-    if (!pts || pts.length < 2) return;
+    if (state.lapA.length < 2) return;
 
-    // Compute bounds
-    let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
-    for (let i = 0; i < pts.length; i++) {
-      if (pts[i].lat < minLat) minLat = pts[i].lat;
-      if (pts[i].lat > maxLat) maxLat = pts[i].lat;
-      if (pts[i].lon < minLon) minLon = pts[i].lon;
-      if (pts[i].lon > maxLon) maxLon = pts[i].lon;
-    }
+    const { minX, maxX, minY, maxY } = state.mapBounds;
+    const pad = 26;
+    const spanX = Math.max(1, maxX - minX);
+    const spanY = Math.max(1, maxY - minY);
+    const scale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanY);
+    const offX = (w - spanX * scale) * 0.5;
+    const offY = (h - spanY * scale) * 0.5;
 
-    const pad = 26 * dpr;
-    const spanLon = Math.max(1e-6, maxLon - minLon);
-    const spanLat = Math.max(1e-6, maxLat - minLat);
-    const scale = Math.min((w - pad * 2) / spanLon, (h - pad * 2) / spanLat);
-    const offX = (w - spanLon * scale) * 0.5;
-    const offY = (h - spanLat * scale) * 0.5;
-
-    const toXY = (lat, lon) => ({
-      x: offX + (lon - minLon) * scale,
-      y: h - (offY + (lat - minLat) * scale)
+    const toPx = (p) => ({
+      x: offX + (p.x - minX) * scale,
+      y: h - (offY + (p.y - minY) * scale)
     });
 
-    // Track base asphalt glow
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+    // Track base glow
     ctx.beginPath();
-    for (let i = 0; i < pts.length; i++) {
-      const p = toXY(pts[i].lat, pts[i].lon);
-      if (i === 0) ctx.moveTo(p.x, p.y);
-      else ctx.lineTo(p.x, p.y);
-    }
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.lineWidth = 10 * dpr;
+    state.lapA.forEach((p, idx) => {
+      const pt = toPx(p);
+      if (idx === 0) ctx.moveTo(pt.x, pt.y);
+      else ctx.lineTo(pt.x, pt.y);
+    });
+    ctx.strokeStyle = 'rgba(0, 229, 255, 0.22)';
+    ctx.lineWidth = 8;
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
     ctx.stroke();
 
-    // Colored Racing Line (by Speed or Lean Angle)
-    ctx.lineWidth = 3.5 * dpr;
-    for (let i = 1; i < pts.length; i += 2) {
-      const p0 = toXY(pts[i - 1].lat, pts[i - 1].lon);
-      const p1 = toXY(pts[i].lat, pts[i].lon);
-      ctx.beginPath();
-      ctx.moveTo(p0.x, p0.y);
-      ctx.lineTo(p1.x, p1.y);
-      if (state.mapColorMode === 'speed') {
-        const ratio = Math.min(1, pts[i].speed / 240);
-        const hue = 190 - ratio * 180; // cyan -> yellow -> red
-        ctx.strokeStyle = `hsl(${hue}, 95%, 55%)`;
-      } else {
-        const ratio = Math.min(1, Math.abs(pts[i].lean) / 55);
-        ctx.strokeStyle = ratio > 0.75 ? '#ff2a55' : (ratio > 0.45 ? '#ffb300' : '#00e5ff');
-      }
-      ctx.stroke();
-    }
+    // Track crisp centerline
+    ctx.strokeStyle = '#00e5ff';
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
 
-    // Start/Finish Checker Dot
-    const sf = toXY(pts[0].lat, pts[0].lon);
+    // Start/Finish white square marker (dist = 0)
+    const startPt = toPx(state.lapA[0]);
     ctx.fillStyle = '#ffffff';
-    ctx.fillRect(sf.x - 4 * dpr, sf.y - 4 * dpr, 8 * dpr, 8 * dpr);
+    ctx.fillRect(startPt.x - 4, startPt.y - 4, 8, 8);
 
-    // Session B Ghost Marker
-    if (state.compareMode && sampleB) {
-      const pb = toXY(sampleB.lat, sampleB.lon);
-      ctx.fillStyle = '#b84dff';
-      ctx.shadowColor = '#b84dff';
-      ctx.shadowBlur = 12 * dpr;
+    // Session B dot (purple)
+    if (state.compare && sB) {
+      const pB = toPx(sB);
+      ctx.save();
+      ctx.shadowColor = '#c084fc';
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = '#c084fc';
       ctx.beginPath();
-      ctx.arc(pb.x, pb.y, 6 * dpr, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.shadowBlur = 0;
-    }
-
-    // Session A Active Marker
-    if (sampleA) {
-      const pa = toXY(sampleA.lat, sampleA.lon);
-      ctx.fillStyle = '#00e5ff';
-      ctx.shadowColor = '#00e5ff';
-      ctx.shadowBlur = 16 * dpr;
-      ctx.beginPath();
-      ctx.arc(pa.x, pa.y, 7.5 * dpr, 0, Math.PI * 2);
+      ctx.arc(pB.x, pB.y, 6.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2 * dpr;
+      ctx.lineWidth = 1.8;
       ctx.stroke();
-      ctx.shadowBlur = 0;
+      ctx.restore();
     }
+
+    // Session A dot (cyan)
+    const pA = toPx(sA);
+    ctx.save();
+    ctx.shadowColor = '#00e5ff';
+    ctx.shadowBlur = 14;
+    ctx.fillStyle = '#00e5ff';
+    ctx.beginPath();
+    ctx.arc(pA.x, pA.y, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
     ctx.restore();
   }
 
-  /* =========================================================
-   * 9. RENDERER 4: SYNCHRONIZED TELEMETRY GRAPHS
-   * ========================================================= */
-  function drawTelemetryGraphs(currTime) {
-    const c = canvases.graph;
-    const ctx = ctxs.graph;
-    const w = c.width, h = c.height;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // =========================================================
+  // 4. Draw Distance-Synced Telemetry Chart (Speed + Lean)
+  // =========================================================
+  function drawChart(sA) {
+    const { ctx, w, h } = fitCanvas(el.chartCanvas);
     ctx.clearRect(0, 0, w, h);
 
-    const pts = state.sessionA.points;
-    const dur = state.sessionA.duration || 1;
-    const padX = 10 * dpr, padY = 12 * dpr;
-    const gw = w - padX * 2, gh = h - padY * 2;
+    if (state.lapA.length < 2) return;
+    const totalDist = Math.max(1, state.lapA[state.lapA.length - 1].dist);
+    const padL = 34, padR = 12, padT = 16, padB = 22;
+    const plotW = w - padL - padR;
+    const plotH = h - padT - padB;
 
     // Grid lines
-    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-    ctx.lineWidth = 1 * dpr;
-    for (let i = 0; i <= 4; i++) {
-      const y = padY + (gh / 4) * i;
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    [0, 0.25, 0.5, 0.75, 1].forEach(f => {
+      const y = padT + plotH * f;
       ctx.beginPath();
-      ctx.moveTo(padX, y);
-      ctx.lineTo(w - padX, y);
+      ctx.moveTo(padL, y);
+      ctx.lineTo(w - padR, y);
       ctx.stroke();
-    }
+    });
 
-    const plotSeries = (getter, minV, maxV, color, width = 2) => {
+    // Find max speed for scaling
+    let maxSpd = 120;
+    for (const p of state.lapA) if (p.speed > maxSpd) maxSpd = p.speed;
+    if (state.lapB.length) for (const p of state.lapB) if (p.speed > maxSpd) maxSpd = p.speed;
+    maxSpd = Math.ceil(maxSpd / 20) * 20;
+
+    const plotSeries = (lap, getter, color, lw, maxVal, minVal) => {
       ctx.beginPath();
-      for (let i = 0; i < pts.length; i++) {
-        const x = padX + (pts[i].time / dur) * gw;
-        const norm = (getter(pts[i]) - minV) / (maxV - minV);
-        const y = padY + gh - Math.max(0, Math.min(1, norm)) * gh;
+      const step = Math.max(1, Math.floor(lap.length / 260));
+      for (let i = 0; i < lap.length; i += step) {
+        const p = lap[i];
+        const x = padL + (p.dist / totalDist) * plotW;
+        const norm = (getter(p) - minVal) / (maxVal - minVal);
+        const y = padT + plotH * (1 - clamp(norm, 0, 1));
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
       ctx.strokeStyle = color;
-      ctx.lineWidth = width * dpr;
+      ctx.lineWidth = lw;
       ctx.stroke();
     };
 
-    plotSeries(p => p.speed, 0, 260, '#00e5ff', 2);
-    plotSeries(p => p.lean, -65, 65, '#ffb300', 1.8);
-    plotSeries(p => p.longG, -1.5, 1.5, 'rgba(163, 255, 18, 0.75)', 1.5);
+    // Plot Speed & |Lean|
+    if (state.compare && state.lapB.length) {
+      plotSeries(state.lapB, p => p.speed, 'rgba(192,132,252,0.55)', 1.5, maxSpd, 0);
+      plotSeries(state.lapB, p => Math.abs(p.lean), 'rgba(192,132,252,0.35)', 1.2, 65, 0);
+    }
+    plotSeries(state.lapA, p => p.speed, '#00e5ff', 2.0, maxSpd, 0);
+    plotSeries(state.lapA, p => Math.abs(p.lean), '#ffb300', 1.6, 65, 0);
 
-    // Playhead
-    const px = padX + (currTime / dur) * gw;
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2 * dpr;
-    ctx.shadowColor = '#00e5ff';
-    ctx.shadowBlur = 10 * dpr;
+    // Axis labels
+    ctx.fillStyle = '#8a9bb8';
+    ctx.font = '700 10px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.fillText(`${maxSpd}`, 4, padT + 6);
+    ctx.fillText(`0 km/h`, 4, padT + plotH);
+
+    // Legend
+    ctx.fillStyle = '#00e5ff';
+    ctx.fillText('■ SPEED A', padL + 4, 11);
+    ctx.fillStyle = '#ffb300';
+    ctx.fillText('■ |LEAN| A', padL + 72, 11);
+    if (state.compare && state.lapB.length) {
+      ctx.fillStyle = '#c084fc';
+      ctx.fillText('■ SESSION B', padL + 144, 11);
+    }
+
+    // Playhead vertical line
+    const curX = padL + clamp(sA.dist / totalDist, 0, 1) * plotW;
     ctx.beginPath();
-    ctx.moveTo(px, 0);
-    ctx.lineTo(px, h);
+    ctx.moveTo(curX, padT);
+    ctx.lineTo(curX, padT + plotH);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5;
     ctx.stroke();
-    ctx.shadowBlur = 0;
+
+    // Distance footer
+    ctx.fillStyle = '#8a9bb8';
+    ctx.textAlign = 'right';
+    ctx.fillText(`${Math.round(sA.dist)}m / ${Math.round(totalDist)}m`, w - padR, h - 5);
   }
 
-  /* =========================================================
-   * 10. MAIN 60FPS+ ANIMATION LOOP
-   * ========================================================= */
-  function formatTime(sec) {
-    const m = Math.floor(sec / 60);
-    const s = (sec % 60).toFixed(2).padStart(5, '0');
-    return `${String(m).padStart(2, '0')}:${s}`;
-  }
+  // =========================================================
+  // Main 60fps+ Animation Loop
+  // =========================================================
+  function tick(ts) {
+    if (!state.lastFrameTs) state.lastFrameTs = ts;
+    const dt = Math.min(0.08, (ts - state.lastFrameTs) / 1000);
+    state.lastFrameTs = ts;
 
-  function animate(now) {
-    const dt = Math.min(0.1, (now - state.lastFrameTs) / 1000);
-    state.lastFrameTs = now;
-
-    // FPS Counter
-    state.fpsFrames++;
-    if (now - state.fpsLast >= 500) {
-      state.fpsVal = Math.round((state.fpsFrames * 1000) / (now - state.fpsLast));
-      document.getElementById('fpsCounter').textContent = state.fpsVal;
-      state.fpsFrames = 0;
-      state.fpsLast = now;
+    if (dt > 0.001) {
+      state.fpsSmooth = state.fpsSmooth * 0.9 + (1 / dt) * 0.1;
+      el.txtFps.textContent = `FPS ${Math.round(state.fpsSmooth)}`;
     }
 
-    if (state.isPlaying && state.sessionA) {
-      state.currentTime += dt * state.playbackSpeed;
-      if (state.currentTime >= state.sessionA.duration) {
-        state.currentTime = 0;
+    const totalTimeA = state.lapA.length ? state.lapA[state.lapA.length - 1].time : 0;
+
+    if (state.playing && totalTimeA > 0) {
+      state.curTime += dt * state.speed;
+      if (state.curTime >= totalTimeA) {
+        state.curTime = 0;
+        resetPeaks();
       }
     }
 
-    if (state.sessionA) {
-      const rawA = sampleSessionAtTime(state.sessionA, state.currentTime);
-      // Exponential smoothing filter based on slider
-      const alpha = state.smoothStrength === 0 ? 1 : Math.min(1, dt * (28 - state.smoothStrength * 2.1));
-      smooth.lean += (rawA.lean - smooth.lean) * alpha;
-      smooth.speed += (rawA.speed - smooth.speed) * alpha;
-      smooth.latG += (rawA.latG - smooth.latG) * alpha;
-      smooth.longG += (rawA.longG - smooth.longG) * alpha;
+    if (state.lapA.length >= 2) {
+      const sA = sampleLap(state.lapA, 'time', state.curTime);
 
-      // Update Peaks
-      if (smooth.lean < 0 && Math.abs(smooth.lean) > state.peakLeft) {
-        state.peakLeft = Math.abs(smooth.lean);
-        document.getElementById('peakLeftTxt').textContent = `${state.peakLeft.toFixed(1)}°`;
-      }
-      if (smooth.lean > 0 && smooth.lean > state.peakRight) {
-        state.peakRight = smooth.lean;
-        document.getElementById('peakRightTxt').textContent = `${state.peakRight.toFixed(1)}°`;
-      }
+      // Session B:
+      // 1) Distance-matched sample for exact Delta Time
+      const sB_dist = state.lapB.length ? sampleLap(state.lapB, 'dist', sA.dist) : null;
+      // 2) Display sample according to selected Sync Mode
+      const sB_disp = state.lapB.length
+        ? (state.syncMode === 'distance' ? sB_dist : sampleLap(state.lapB, 'time', state.curTime))
+        : null;
 
-      // Session B Distance-Normalized Comparison
-      let sampleB = null;
-      const deltaEl = document.getElementById('deltaBadge');
-      if (state.compareMode && state.sessionB) {
-        const distRatio = rawA.dist / Math.max(1, state.sessionA.totalDist);
-        sampleB = sampleSessionAtDist(state.sessionB, distRatio * state.sessionB.totalDist);
-        const delta = rawA.time - sampleB.time;
-        const sign = delta >= 0 ? '+' : '';
-        deltaEl.textContent = `${sign}${delta.toFixed(2)}s`;
-        deltaEl.className = 'delta-badge ' + (delta <= 0 ? 'delta-faster' : 'delta-slower');
-        deltaEl.style.visibility = 'visible';
+      // Update Peaks & Tread Usage Heatmap
+      if (sA.lean < 0) state.peakLeftA = Math.max(state.peakLeftA, Math.abs(sA.lean));
+      if (sA.lean > 0) state.peakRightA = Math.max(state.peakRightA, sA.lean);
+      const bin = clamp(Math.round(sA.lean) + 65, 0, 130);
+      state.treadBins[bin] = Math.min(1, state.treadBins[bin] + 0.14);
+      if (bin > 0) state.treadBins[bin - 1] = Math.min(1, state.treadBins[bin - 1] + 0.06);
+      if (bin < 130) state.treadBins[bin + 1] = Math.min(1, state.treadBins[bin + 1] + 0.06);
+
+      // Update UI Readouts
+      el.txtCurTime.textContent = formatTime(state.curTime);
+      el.scrubber.value = totalTimeA > 0 ? Math.round((state.curTime / totalTimeA) * 1000) : 0;
+
+      const dirTxt = Math.abs(sA.lean) < 0.8 ? '' : (sA.lean > 0 ? 'R ' : 'L ');
+      el.valLeanA.textContent = `${dirTxt}${Math.abs(sA.lean).toFixed(1)}°`;
+      el.valPeakA.textContent = `MAX L ${state.peakLeftA.toFixed(1)}° / R ${state.peakRightA.toFixed(1)}°`;
+      el.valSpeedA.textContent = `${Math.round(sA.speed)}`;
+      el.valSpeedB.textContent = (state.compare && sB_disp) ? `B: ${Math.round(sB_disp.speed)} km/h` : 'B: OFF';
+
+      el.valLongG.textContent = `${sA.longG >= 0 ? '+' : ''}${sA.longG.toFixed(2)} G`;
+      el.valLongG.className = 'metric-val ' + (sA.longG > 0.12 ? 'c-green' : (sA.longG < -0.15 ? 'c-red' : ''));
+      el.valGState.textContent = sA.longG > 0.12 ? 'ACCELERATING' : (sA.longG < -0.15 ? 'BRAKING' : 'COASTING');
+
+      // Accurate distance-normalized Delta Time (A minus B: negative = A is faster)
+      if (state.compare && sB_dist) {
+        const delta = sA.time - sB_dist.time;
+        el.txtDelta.textContent = `${delta >= 0 ? '+' : ''}${delta.toFixed(2)}s`;
+        el.txtDelta.className = 'delta-badge ' + (delta <= 0 ? 'faster' : 'slower');
       } else {
-        deltaEl.style.visibility = 'hidden';
+        el.txtDelta.textContent = '--';
+        el.txtDelta.className = 'delta-badge';
       }
 
-      // Update DOM HUD
-      document.getElementById('hudSpeed').innerHTML = `${Math.round(smooth.speed)}<span class="hud-unit">km/h</span>`;
-      const dir = Math.abs(smooth.lean) < 0.4 ? '' : (smooth.lean < 0 ? 'L' : 'R');
-      document.getElementById('hudLean').textContent = `${Math.abs(smooth.lean).toFixed(1)}° ${dir}`;
-      document.getElementById('hudLatG').innerHTML = `${Math.abs(smooth.latG).toFixed(2)}<span class="hud-unit">G</span>`;
-      document.getElementById('hudLongG').textContent = `${smooth.longG >= 0 ? '+' : ''}${smooth.longG.toFixed(2)}G`;
-      document.getElementById('hudDist').textContent = `${Math.round(rawA.dist)} m`;
-
-      // Update Long G Bar
-      const fill = document.getElementById('longGFill');
-      const pct = Math.min(50, Math.abs(smooth.longG) / 1.3 * 50);
-      if (smooth.longG >= 0) {
-        fill.style.left = '50%';
-        fill.style.width = `${pct}%`;
-        fill.style.background = '#a3ff12';
-      } else {
-        fill.style.left = `${50 - pct}%`;
-        fill.style.width = `${pct}%`;
-        fill.style.background = '#ff2a55';
-      }
-
-      // Scrubber & Time
-      document.getElementById('timeCurrent').textContent = formatTime(state.currentTime);
-      document.getElementById('scrubber').value = Math.round((state.currentTime / state.sessionA.duration) * 1000);
-
-      // Render all 4 Canvases
-      drawLeanGauge(smooth.lean);
-      drawTireContact(smooth.lean, smooth.longG);
-      drawTrackMap(rawA, sampleB);
-      drawTelemetryGraphs(state.currentTime);
+      // Render canvases
+      drawLeanHUD(sA, sB_disp);
+      drawTireVisualizer(sA);
+      drawTrackMap(sA, sB_disp);
+      drawChart(sA);
     }
 
-    requestAnimationFrame(animate);
+    requestAnimationFrame(tick);
   }
 
-  /* =========================================================
-   * 11. UI EVENT LISTENERS & CSV FILE HANDLING
-   * ========================================================= */
-  function showToast(msg) {
-    const t = document.getElementById('toast');
-    t.textContent = msg;
-    t.classList.add('show');
-    clearTimeout(t._timer);
-    t._timer = setTimeout(() => t.classList.remove('show'), 2600);
+  // =========================================================
+  // Event Listeners
+  // =========================================================
+  el.btnPlay.addEventListener('click', () => {
+    state.playing = !state.playing;
+    el.btnPlay.textContent = state.playing ? '⏸ PAUSE' : '▶ PLAY';
+  });
+
+  el.btnRewind.addEventListener('click', () => {
+    state.curTime = 0;
+    resetPeaks();
+  });
+
+  el.btnCompare.addEventListener('click', () => {
+    state.compare = !state.compare;
+    el.btnCompare.classList.toggle('active', state.compare);
+  });
+
+  el.btnResetPeaks.addEventListener('click', resetPeaks);
+
+  el.speedGroup.addEventListener('click', (e) => {
+    const btn = e.target.closest('.speed-btn');
+    if (!btn) return;
+    state.speed = parseFloat(btn.dataset.spd) || 1;
+    el.speedGroup.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+
+  el.scrubber.addEventListener('input', () => {
+    const totalTimeA = state.lapA.length ? state.lapA[state.lapA.length - 1].time : 0;
+    state.curTime = (Number(el.scrubber.value) / 1000) * totalTimeA;
+  });
+
+  // Interactive Chart Scrubbing
+  let chartDragging = false;
+  function seekChart(clientX) {
+    const rect = el.chartCanvas.getBoundingClientRect();
+    const padL = 34, padR = 12;
+    const ratio = clamp((clientX - rect.left - padL) / Math.max(1, rect.width - padL - padR), 0, 1);
+    const totalDist = state.lapA.length ? state.lapA[state.lapA.length - 1].dist : 0;
+    const s = sampleLap(state.lapA, 'dist', ratio * totalDist);
+    if (s) state.curTime = s.time;
   }
+  el.chartCanvas.addEventListener('pointerdown', (e) => { chartDragging = true; seekChart(e.clientX); });
+  window.addEventListener('pointermove', (e) => { if (chartDragging) seekChart(e.clientX); });
+  window.addEventListener('pointerup', () => { chartDragging = false; });
 
-  document.getElementById('btnPlay').addEventListener('click', () => {
-    state.isPlaying = !state.isPlaying;
-    document.getElementById('btnPlay').textContent = state.isPlaying ? '⏸ PAUSE' : '▶ PLAY';
+  // Modal controls
+  el.btnSettings.addEventListener('click', () => el.modalBackdrop.classList.add('open'));
+  el.btnCloseModal.addEventListener('click', () => el.modalBackdrop.classList.remove('open'));
+  el.modalBackdrop.addEventListener('click', (e) => {
+    if (e.target === el.modalBackdrop) el.modalBackdrop.classList.remove('open');
   });
 
-  document.getElementById('btnRestart').addEventListener('click', () => {
-    state.currentTime = 0;
+  // Settings change handlers
+  el.selLapA.addEventListener('change', () => {
+    state.selectedLapKeyA = el.selLapA.value;
+    rebuildActiveLaps();
+  });
+  el.selLapB.addEventListener('change', () => {
+    state.selectedLapKeyB = el.selLapB.value;
+    rebuildActiveLaps();
+  });
+  el.selSyncMode.addEventListener('change', () => {
+    state.syncMode = el.selSyncMode.value;
+    el.syncBadge.textContent = state.syncMode === 'distance' ? 'DIST SYNC' : 'RACE SYNC';
+  });
+  el.selInterp.addEventListener('change', () => {
+    state.interpMode = el.selInterp.value;
+  });
+  el.numSmooth.addEventListener('change', () => {
+    state.smoothWindow = clamp(parseInt(el.numSmooth.value, 10) || 7, 1, 25);
+    rebuildActiveLaps();
+  });
+  el.numMaxEdge.addEventListener('change', () => {
+    state.maxEdgeDeg = clamp(parseInt(el.numMaxEdge.value, 10) || 56, 45, 65);
+    el.tireSpecMeta.textContent = `${state.tireWidthMm} • EDGE ${state.maxEdgeDeg}°`;
+  });
+  el.numTireWidth.addEventListener('change', () => {
+    state.tireWidthMm = clamp(parseInt(el.numTireWidth.value, 10) || 190, 140, 210);
+    el.tireSpecMeta.textContent = `${state.tireWidthMm} • EDGE ${state.maxEdgeDeg}°`;
   });
 
-  document.getElementById('btnCompare').addEventListener('click', (e) => {
-    state.compareMode = !state.compareMode;
-    e.currentTarget.classList.toggle('active', state.compareMode);
-  });
-
-  document.getElementById('btnResetPeaks').addEventListener('click', () => {
-    state.peakLeft = 0;
-    state.peakRight = 0;
-    state.treadHeat.fill(0);
-    document.getElementById('peakLeftTxt').textContent = '0.0°';
-    document.getElementById('peakRightTxt').textContent = '0.0°';
-    showToast('最大バンク角とタイヤ使用履歴をリセットしました');
-  });
-
-  document.getElementById('btnDrawer').addEventListener('click', (e) => {
-    const open = document.getElementById('settingsDrawer').classList.toggle('open');
-    e.currentTarget.classList.toggle('active', open);
-    setTimeout(resizeAllCanvases, 320);
-  });
-
-  document.getElementById('scrubber').addEventListener('input', (e) => {
-    if (!state.sessionA) return;
-    state.currentTime = (parseFloat(e.target.value) / 1000) * state.sessionA.duration;
-  });
-
-  // Click on Telemetry Graph to seek
-  canvases.graph.addEventListener('click', (e) => {
-    if (!state.sessionA) return;
-    const rect = canvases.graph.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    state.currentTime = ratio * state.sessionA.duration;
-  });
-
-  // Speed Pills
-  document.querySelectorAll('#speedPills .pill-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      document.querySelectorAll('#speedPills .pill-btn').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
-      state.playbackSpeed = parseFloat(btn.dataset.speed);
-    });
-  });
-
-  // Settings Inputs
-  document.getElementById('interpMode').addEventListener('change', e => state.interpMode = e.target.value);
-  document.getElementById('smoothStrength').addEventListener('input', e => state.smoothStrength = parseInt(e.target.value, 10));
-  document.getElementById('mapColorMode').addEventListener('change', e => state.mapColorMode = e.target.value);
-  document.getElementById('tireProfile').addEventListener('change', e => state.tireWidthMm = parseInt(e.target.value, 10));
-  document.getElementById('maxTireAngle').addEventListener('change', e => state.maxTireAngle = parseFloat(e.target.value) || 56);
-  document.getElementById('cogHeight').addEventListener('change', e => state.cogHeight = parseFloat(e.target.value) || 0.62);
-
-  // Drag & Drop CSV Loader
-  function setupDropZone(zoneId, inputId, targetKey, labelId) {
-    const zone = document.getElementById(zoneId);
-    const input = document.getElementById(inputId);
-
-    const handleFile = (file) => {
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        try {
-          const parsed = parseRaceChronoCSV(ev.target.result, file.name);
-          state[targetKey] = parsed;
-          document.getElementById(labelId).textContent = parsed.name;
-          if (targetKey === 'sessionA') {
-            state.currentTime = 0;
-            state.peakLeft = 0;
-            state.peakRight = 0;
-            state.treadHeat.fill(0);
-            document.getElementById('timeTotal').textContent = formatTime(parsed.duration);
-          }
-          showToast(`読み込み完了: ${parsed.name}`);
-        } catch (err) {
-          showToast(`CSVエラー: ${err.message}`);
+  // File Drop & Input Handlers
+  function handleFileLoad(file, slot) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = parseRaceChronoCSV(String(reader.result), file.name);
+        if (slot === 'A') {
+          state.rawA = parsed;
+          state.selectedLapKeyA = parsed.bestKey;
+          el.infoA.textContent = `${file.name} (${parsed.laps.length}周検出 / Best自動選択)`;
+        } else {
+          state.rawB = parsed;
+          state.selectedLapKeyB = parsed.bestKey;
+          el.infoB.textContent = `${file.name} (${parsed.laps.length}周検出 / Best自動選択)`;
+          state.compare = true;
+          el.btnCompare.classList.add('active');
         }
-      };
-      reader.readAsText(file);
+        rebuildActiveLaps();
+      } catch (err) {
+        alert(`CSV読み込みエラー (${slot}): ${err.message}`);
+      }
     };
+    reader.readAsText(file);
+  }
 
-    zone.addEventListener('click', () => input.click());
-    input.addEventListener('change', e => handleFile(e.target.files[0]));
-    zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
-    zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
-    zone.addEventListener('drop', e => {
-      e.preventDefault();
-      zone.classList.remove('dragover');
-      handleFile(e.dataTransfer.files[0]);
+  function wireDropzone(dropEl, inputEl, slot) {
+    inputEl.addEventListener('change', () => {
+      if (inputEl.files && inputEl.files[0]) handleFileLoad(inputEl.files[0], slot);
+      inputEl.value = '';
+    });
+    ['dragenter', 'dragover'].forEach(ev => {
+      dropEl.addEventListener(ev, (e) => { e.preventDefault(); dropEl.classList.add('dragover'); });
+    });
+    ['dragleave', 'drop'].forEach(ev => {
+      dropEl.addEventListener(ev, (e) => { e.preventDefault(); dropEl.classList.remove('dragover'); });
+    });
+    dropEl.addEventListener('drop', (e) => {
+      const f = e.dataTransfer?.files?.[0];
+      if (f) handleFileLoad(f, slot);
     });
   }
 
-  setupDropZone('dropA', 'fileA', 'sessionA', 'labelSessionA');
-  setupDropZone('dropB', 'fileB', 'sessionB', 'labelSessionB');
+  wireDropzone(el.dropA, el.fileA, 'A');
+  wireDropzone(el.dropB, el.fileB, 'B');
 
-  /* =========================================================
-   * 12. INITIALIZATION
-   * ========================================================= */
-  window.onload = () => {
-    state.sessionA = generateDemoLap('A');
-    state.sessionB = generateDemoLap('B');
-    document.getElementById('labelSessionA').textContent = state.sessionA.name;
-    document.getElementById('labelSessionB').textContent = state.sessionB.name;
-    document.getElementById('timeTotal').textContent = formatTime(state.sessionA.duration);
-    document.getElementById('btnPlay').textContent = '⏸ PAUSE';
-
-    resizeAllCanvases();
-    state.lastFrameTs = performance.now();
-    requestAnimationFrame(animate);
-  };
+  // =========================================================
+  // Boot
+  // =========================================================
+  el.btnPlay.textContent = '⏸ PAUSE';
+  generateDemoTrack();
+  requestAnimationFrame(tick);
 })();
 </script>
 </body>
