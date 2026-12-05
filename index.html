@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Lap Replay">
 <meta name="theme-color" content="#090d14">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090d14'/%3E%3Cpath d='M14 44 C18 18, 46 18, 50 44' fill='none' stroke='%2322d3ee' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M22 46 C26 28, 38 28, 42 46' fill='none' stroke='%23f59e0b' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='25' r='4' fill='%2310b981'/%3E%3C/svg%3E">
-<title>LAP REPLAY STUDIO v2.3 — MotoGP HUD</title>
+<title>LAP REPLAY STUDIO v2.4 — MotoGP HUD</title>
 <style>
 :root {
   --bg: #090d14;
@@ -316,7 +316,7 @@ input[type="range"] {
     <div class="hdr">
       <div class="title-box">
         <div>
-          <div class="title-main">LAP REPLAY STUDIO v2.3 <span class="badge-gp">MOTOGP HUD</span></div>
+          <div class="title-main">LAP REPLAY STUDIO v2.4 <span class="badge-gp">MOTOGP HUD</span></div>
           <div class="sub" id="sub-title">v2.2物理コア完全継承 + MotoGPバンク角HUD + 60fps補間 + タイヤ接地面</div>
         </div>
       </div>
@@ -610,7 +610,7 @@ input[type="range"] {
 
 <div class="statusbar mono">
   <span id="status-msg">初期化中...</span>
-  <span>v2.3 MOTOGP-HUD</span>
+  <span>v2.4 MOTOGP-HUD</span>
 </div>
 
 <script>
@@ -1673,53 +1673,97 @@ input[type="range"] {
     ctx.clearRect(0, 0, w, h);
 
     var cx = w * 0.5;
-    var roadY = h * 0.78;
-    var tireR = Math.min(w * 0.27, h * 0.55);
+    var roadY = h * 0.80;
+    var tireR = Math.min(w * 0.27, h * 0.56);
     var maxEdge = state.tireEdgeDeg;
     var lean = clamp(ap.bikeLean, -62, 62);
 
     // Rear load estimation from longitudinal G (accel = squat/high load, brake = unload)
     var rearLoadPct = clamp(Math.round(52 + ap.lonG * 34), 18, 92);
 
+    // Vertical 0-deg reference guide line (helps see lean angle immediately)
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(cx, 28);
+    ctx.lineTo(cx, roadY);
+    ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
+
     // Road surface
     ctx.beginPath();
     ctx.moveTo(18, roadY);
     ctx.lineTo(w - 18, roadY);
-    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.25)';
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Tire cross-section rotated by -lean so active contact point stays at roadY
+    // REAR VIEW (aligned with MotoGP HUD):
+    // Clockwise (+lean) leans RIGHT; right shoulder (PI/2 - lean) rotates down to contact at PI/2.
     var ty = roadY - tireR;
     ctx.save();
     ctx.translate(cx, ty);
-    ctx.rotate(-lean * DEG2RAD);
+    ctx.rotate(lean * DEG2RAD);
 
-    // Wheel rim
+    // Tilted bike/wheel centerline (points UP along the leaning bike)
     ctx.beginPath();
-    ctx.arc(0, 0, tireR * 0.56, 0, Math.PI * 2);
-    ctx.fillStyle = '#0b111c';
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 2;
+    ctx.moveTo(0, -tireR * 0.92);
+    ctx.lineTo(0, tireR * 0.88);
+    ctx.strokeStyle = 'rgba(245,158,11,0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Sidewall & carcass profile (connects tire edges to rim so lean direction is unmistakable)
+    var aRightEdge = Math.PI / 2 - maxEdge * DEG2RAD;
+    var aLeftEdge  = Math.PI / 2 + maxEdge * DEG2RAD;
+    var rimHalfW = tireR * 0.54;
+    var rimY = -tireR * 0.12;
+
+    ctx.beginPath();
+    ctx.arc(0, 0, tireR, aRightEdge, aLeftEdge);
+    ctx.lineTo(-rimHalfW, rimY);
+    ctx.lineTo(rimHalfW, rimY);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(30, 41, 59, 0.55)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(100, 116, 139, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    // Wheel rim & hub bar (clearly shows wheel tilt)
+    ctx.beginPath();
+    ctx.moveTo(-rimHalfW, rimY);
+    ctx.lineTo(rimHalfW, rimY);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+
+    // Top axle/swingarm indicator
+    ctx.beginPath();
+    ctx.arc(0, -tireR * 0.38, 5, 0, Math.PI * 2);
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1.5;
     ctx.fill();
     ctx.stroke();
 
-    // Unused tire rubber arc
-    var aStart = Math.PI / 2 - maxEdge * DEG2RAD;
-    var aEnd = Math.PI / 2 + maxEdge * DEG2RAD;
+    // Base unused rubber arc (from right edge to left edge across bottom)
     ctx.beginPath();
-    ctx.arc(0, 0, tireR, aStart, aEnd);
+    ctx.arc(0, 0, tireR, aRightEdge, aLeftEdge);
     ctx.strokeStyle = '#243247';
     ctx.lineWidth = 14;
     ctx.lineCap = 'butt';
     ctx.stroke();
 
-    // Used tread heatmap over the full lap
+    // Used tread heatmap over the full lap (deg > 0 = RIGHT side = PI/2 - deg)
     for (var deg = -maxEdge; deg <= maxEdge; deg++) {
       var hit = state.treadBins[deg + 65];
       if (hit <= 0.01) continue;
-      var a0 = Math.PI / 2 + (deg - 0.65) * DEG2RAD;
-      var a1 = Math.PI / 2 + (deg + 0.65) * DEG2RAD;
+      var a0 = Math.PI / 2 - (deg + 0.65) * DEG2RAD;
+      var a1 = Math.PI / 2 - (deg - 0.65) * DEG2RAD;
       var intensity = clamp(hit, 0.25, 1);
       ctx.beginPath();
       ctx.arc(0, 0, tireR, a0, a1);
@@ -1728,17 +1772,16 @@ input[type="range"] {
       ctx.stroke();
     }
 
-    // Center groove tick
+    // Center tread tick (0 deg)
     ctx.beginPath();
     ctx.moveTo(0, tireR - 9);
     ctx.lineTo(0, tireR + 9);
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
-    // Edge markers (L EDGE / R EDGE)
-    [-maxEdge, maxEdge].forEach(function(ed) {
-      var a = Math.PI / 2 + ed * DEG2RAD;
+    // Edge markers (L EDGE = PI/2 + maxEdge, R EDGE = PI/2 - maxEdge)
+    [aLeftEdge, aRightEdge].forEach(function(a) {
       ctx.beginPath();
       ctx.moveTo(Math.cos(a) * (tireR - 10), Math.sin(a) * (tireR - 10));
       ctx.lineTo(Math.cos(a) * (tireR + 10), Math.sin(a) * (tireR + 10));
@@ -1749,7 +1792,7 @@ input[type="range"] {
 
     ctx.restore();
 
-    // Live glowing contact patch on asphalt
+    // Live glowing contact patch on asphalt directly below tire
     var patchW = 13 + (rearLoadPct / 100) * 25;
     var patchCol = ap.lonG > 0.12 ? '#10b981' : (ap.lonG < -0.15 ? '#f43f5e' : '#f59e0b');
     ctx.save();
@@ -1775,7 +1818,7 @@ input[type="range"] {
     ctx.fillStyle = '#f8fafc';
     ctx.font = '800 11px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('CONTACT: ' + zoneTxt, cx, 18);
+    ctx.fillText('REAR VIEW • CONTACT: ' + zoneTxt, cx, 18);
 
     // Unused edge margin (mm) from full-lap peak L/R
     var halfArcMm = state.tireWidthMm * 0.56;
