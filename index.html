@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Lap Replay">
 <meta name="theme-color" content="#090d14">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090d14'/%3E%3Cpath d='M14 44 C18 18, 46 18, 50 44' fill='none' stroke='%2322d3ee' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M22 46 C26 28, 38 28, 42 46' fill='none' stroke='%23f59e0b' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='25' r='4' fill='%2310b981'/%3E%3C/svg%3E">
-<title>LAP REPLAY STUDIO v2.4 — MotoGP HUD</title>
+<title>LAP REPLAY STUDIO v2.5 — MotoGP HUD</title>
 <style>
 :root {
   --bg: #090d14;
@@ -177,6 +177,19 @@ input[type="file"] { display: none; }
 .sess-meta {
   font-size: 11px; color: var(--muted); margin-top: 6px;
 }
+.ref-presets {
+  display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+  margin-top: 7px; padding-top: 7px; border-top: 1px dashed var(--bdr);
+}
+.ref-presets-lbl {
+  font-size: 10px; font-weight: 700; color: var(--cyan); margin-right: 2px;
+}
+.btn.preset-btn {
+  padding: 3px 8px; font-size: 11px; min-height: 26px; border-radius: 6px;
+}
+.btn.preset-btn.active-preset {
+  background: var(--cyan); color: #090d14; border-color: var(--cyan);
+}
 
 /* MotoGP HUD & Tire Visualizer Grid */
 .gp-grid {
@@ -316,7 +329,7 @@ input[type="range"] {
     <div class="hdr">
       <div class="title-box">
         <div>
-          <div class="title-main">LAP REPLAY STUDIO v2.4 <span class="badge-gp">MOTOGP HUD</span></div>
+          <div class="title-main">LAP REPLAY STUDIO v2.5 <span class="badge-gp">MOTOGP HUD</span></div>
           <div class="sub" id="sub-title">v2.2物理コア完全継承 + MotoGPバンク角HUD + 60fps補間 + タイヤ接地面</div>
         </div>
       </div>
@@ -435,10 +448,17 @@ input[type="range"] {
 
       <div class="sess-box ref">
         <div class="sess-hdr">
-          <span style="color:var(--cyan);">Ref (基準セッション)</span>
+          <span style="color:var(--cyan);" id="ref-box-title">Ref (基準セッション)</span>
           <span class="mono" id="ref-time">--:--.--</span>
         </div>
         <select id="sel-ref-lap"></select>
+        <div class="ref-presets">
+          <span class="ref-presets-lbl">🎯 お手本Ref:</span>
+          <button type="button" class="btn preset-btn" data-target-sec="85">1:25</button>
+          <button type="button" class="btn preset-btn" data-target-sec="80">1:20</button>
+          <button type="button" class="btn preset-btn" data-target-sec="70">1:10</button>
+          <button type="button" class="btn preset-btn" id="btn-ref-csv-restore" style="margin-left:auto;display:none;">↩ CSVに戻す</button>
+        </div>
         <div class="sess-meta mono" id="ref-meta">Max -- km/h | Brk --G | Acc --G | Lean R--°/L--°</div>
       </div>
     </div>
@@ -610,7 +630,7 @@ input[type="range"] {
 
 <div class="statusbar mono">
   <span id="status-msg">初期化中...</span>
-  <span>v2.4 MOTOGP-HUD</span>
+  <span>v2.5 MOTOGP-HUD</span>
 </div>
 
 <script>
@@ -635,6 +655,9 @@ input[type="range"] {
     isDemo: true,
     actSession: null,
     refSession: null,
+    savedRefSession: null,
+    savedRefLapIdx: 0,
+    targetRefSec: null, // null = normal Ref CSV, or 85 / 80 / 70 for synthetic model lap
     actLapIdx: 0,
     refLapIdx: 0,
     smoothSec: 0.2,
@@ -1278,6 +1301,193 @@ input[type="range"] {
     return corners;
   }
 
+
+  // =========================================================
+  // Synthetic Model Lap Generator (Forward-Backward G-G Solver)
+  // Generates physically consistent 1:25 / 1:20 / 1:10 Ref laps on the active track
+  // =========================================================
+  function generateModelLapFromActive(actAnalyzed, targetSec) {
+    var G_ACC = 9.80665;
+    var N = 260;
+    var totalD = Math.max(actAnalyzed.totalDist, 200);
+    var ds = totalD / (N - 1);
+
+    // 1. Sample active lap onto uniform distance grid & extract signed path curvature kappa(s)
+    var latArr = new Array(N);
+    var lonArr = new Array(N);
+    var distArr = new Array(N);
+    var rawKappa = new Array(N);
+
+    for (var i = 0; i < N; i++) {
+      var d = i * ds;
+      distArr[i] = d;
+      var p = interpAtDist(actAnalyzed, d);
+      latArr[i] = p.lat;
+      lonArr[i] = p.lon;
+      var vMs = Math.max(p.spd / 3.6, 8.0);
+      // Infer signed curvature from active lap's latG & speed (matches track line & v2.2 sign convention)
+      var kEst = (p.latG * G_ACC) / (vMs * vMs);
+      rawKappa[i] = clamp(kEst, -0.075, 0.075);
+    }
+    var kappa = smoothArray(rawKappa, 5);
+
+    // 2. Binary search skill factor `alpha` so Forward-Backward lap time matches targetSec
+    var lo = 0.25, hi = 2.6;
+    var bestV = new Array(N);
+    var bestTime = targetSec;
+
+    for (var iter = 0; iter < 24; iter++) {
+      var mid = 0.5 * (lo + hi);
+      var gLat = 0.95 * mid;
+      var gBrk = 0.90 * mid;
+      var gAccBase = 0.68 * mid;
+      var vMax = Math.min(88.0, 52.0 * (0.75 + 0.35 * mid)); // m/s
+
+      var v = new Array(N);
+      for (var i2 = 0; i2 < N; i2++) {
+        var ak = Math.abs(kappa[i2]);
+        var vc = Math.sqrt((gLat * G_ACC) / Math.max(ak, 1e-5));
+        v[i2] = Math.min(vMax, Math.max(7.0, vc));
+      }
+
+      // 2 circular passes (Forward accel + Backward braking under friction circle)
+      for (var pass = 0; pass < 2; pass++) {
+        for (var f = 0; f < N; f++) {
+          var fNext = (f + 1) % N;
+          var vf = v[f];
+          var alatF = (vf * vf * Math.abs(kappa[f])) / G_ACC;
+          var remF = Math.max(0, 1 - Math.pow(alatF / Math.max(gLat, 0.2), 2));
+          var spdDrop = Math.max(0.22, 1 - Math.pow(vf / (vMax * 1.15), 1.4));
+          var aLonF = gAccBase * spdDrop * Math.sqrt(remF) * G_ACC;
+          var vNext = Math.sqrt(vf * vf + 2 * aLonF * ds);
+          if (vNext < v[fNext]) v[fNext] = vNext;
+        }
+        for (var b = N - 1; b >= 0; b--) {
+          var bPrev = (b - 1 + N) % N;
+          var vb = v[b];
+          var alatB = (vb * vb * Math.abs(kappa[b])) / G_ACC;
+          var remB = Math.max(0, 1 - Math.pow(alatB / Math.max(gLat, 0.2), 2));
+          var aBrkB = gBrk * Math.sqrt(remB) * G_ACC;
+          var vPrev = Math.sqrt(vb * vb + 2 * aBrkB * ds);
+          if (vPrev < v[bPrev]) v[bPrev] = vPrev;
+        }
+      }
+
+      var tSum = 0;
+      for (var ti = 1; ti < N; ti++) {
+        var vm = Math.max(5.0, 0.5 * (v[ti - 1] + v[ti]));
+        tSum += ds / vm;
+      }
+
+      bestV = v;
+      bestTime = tSum;
+      if (tSum > targetSec) lo = mid;
+      else hi = mid;
+    }
+
+    // 3. Build time, speed (km/h), lonG, latG arrays matching rawLap format
+    var tArr = new Array(N);
+    var spdArr = new Array(N);
+    var lonGArr = new Array(N);
+    var latGArr = new Array(N);
+    tArr[0] = 0;
+    for (var j = 0; j < N; j++) {
+      spdArr[j] = bestV[j] * 3.6;
+      if (j > 0) {
+        var vm2 = Math.max(5.0, 0.5 * (bestV[j - 1] + bestV[j]));
+        tArr[j] = tArr[j - 1] + ds / vm2;
+      }
+      latGArr[j] = clamp((bestV[j] * bestV[j] * kappa[j]) / G_ACC, -1.65, 1.65);
+    }
+    for (var j2 = 0; j2 < N; j2++) {
+      var p0 = Math.max(0, j2 - 1);
+      var p1 = Math.min(N - 1, j2 + 1);
+      var dt = tArr[p1] - tArr[p0];
+      lonGArr[j2] = dt > 1e-4 ? clamp(((bestV[p1] - bestV[p0]) / dt) / G_ACC, -1.6, 1.2) : 0;
+    }
+
+    var sampleHz = Math.max(2, Math.round(N / Math.max(bestTime, 10)));
+    return {
+      lapNum: fmtTime(targetSec).replace(/\.00$/, ''),
+      isModel: true,
+      targetSec: targetSec,
+      lapTime: tArr[N - 1],
+      totalDist: totalD,
+      hz: sampleHz,
+      sampleHz: sampleHz,
+      t: tArr,
+      dist: distArr,
+      spd: spdArr,
+      lat: latArr,
+      lon: lonArr,
+      latG: latGArr,
+      lonG: lonGArr
+    };
+  }
+
+  function applyTargetRefPreset(targetSec) {
+    if (!state.actSession) return;
+    if (state.targetRefSec === null && state.refSession) {
+      state.savedRefSession = state.refSession;
+      state.savedRefLapIdx = state.refLapIdx;
+    }
+    state.targetRefSec = targetSec;
+
+    var actRaw = state.actSession.laps[state.actLapIdx] || state.actSession.laps[0];
+    var actAnalyzed = analyzeLap(actRaw);
+    var presets = [85, 80, 70];
+    var modelLaps = presets.map(function(sec) {
+      return generateModelLapFromActive(actAnalyzed, sec);
+    });
+    var chosenIdx = presets.indexOf(targetSec);
+    if (chosenIdx < 0) chosenIdx = 1;
+
+    state.refSession = {
+      name: 'お手本LAP (' + fmtTime(targetSec).replace(/\.00$/, '') + ')',
+      isModel: true,
+      hz: modelLaps[chosenIdx].hz,
+      laps: modelLaps,
+      bestIdx: 2
+    };
+    state.refLapIdx = chosenIdx;
+
+    populateSelect('sel-ref-lap', state.refSession, state.refLapIdx);
+    updatePresetButtonsUI();
+    recomputeAndRender();
+    setStatus('お手本LAP (' + fmtTime(targetSec).replace(/\.00$/, '') + ') をRefにセットしました（現コース形状から物理生成）');
+  }
+
+  function restoreCsvRefSession() {
+    state.targetRefSec = null;
+    if (state.savedRefSession) {
+      state.refSession = state.savedRefSession;
+      state.refLapIdx = state.savedRefLapIdx || 0;
+    }
+    populateSelect('sel-ref-lap', state.refSession, state.refLapIdx);
+    updatePresetButtonsUI();
+    recomputeAndRender();
+    setStatus('元のRefセッションに戻しました');
+  }
+
+  function updatePresetButtonsUI() {
+    var btns = document.querySelectorAll('.preset-btn[data-target-sec]');
+    for (var i = 0; i < btns.length; i++) {
+      var sec = parseInt(btns[i].getAttribute('data-target-sec'), 10);
+      if (state.targetRefSec === sec) btns[i].classList.add('active-preset');
+      else btns[i].classList.remove('active-preset');
+    }
+    var restoreBtn = $('btn-ref-csv-restore');
+    if (restoreBtn) {
+      restoreBtn.style.display = (state.targetRefSec !== null && state.savedRefSession) ? 'inline-flex' : 'none';
+    }
+    var titleEl = $('ref-box-title');
+    if (titleEl) {
+      titleEl.textContent = state.targetRefSec !== null
+        ? ('Ref (お手本LAP ' + fmtTime(state.targetRefSec).replace(/\.00$/, '') + ')')
+        : 'Ref (基準セッション)';
+    }
+  }
+
   function buildDemoSessions() {
     var hz = 10;
     var N = 880;
@@ -1343,8 +1553,10 @@ input[type="range"] {
       var lap = session.laps[i];
       var opt = document.createElement('option');
       opt.value = String(i);
-      var tag = (i === session.bestIdx) ? ' ★BEST' : '';
-      opt.textContent = 'Lap ' + lap.lapNum + '  (' + fmtTime(lap.lapTime) + ')' + tag;
+      var tag = (i === session.bestIdx && !lap.isModel) ? ' ★BEST' : '';
+      opt.textContent = lap.isModel
+        ? ('🎯 お手本 ' + lap.lapNum + '  (' + fmtTime(lap.lapTime) + ')')
+        : ('Lap ' + lap.lapNum + '  (' + fmtTime(lap.lapTime) + ')' + tag);
       if (i === selectedIdx) opt.selected = true;
       sel.appendChild(opt);
     }
@@ -2235,13 +2447,27 @@ input[type="range"] {
           state.actLapIdx = sess.bestIdx;
           state.refSession = sess;
           state.refLapIdx = sess.laps.length > 1 ? (sess.bestIdx === 0 ? 1 : 0) : 0;
+          state.savedRefSession = state.refSession;
+          state.savedRefLapIdx = state.refLapIdx;
+          state.targetRefSec = null;
         } else if (target === 'act') {
           state.actSession = sess;
           state.actLapIdx = sess.bestIdx;
+          if (state.targetRefSec !== null) {
+            applyTargetRefPreset(state.targetRefSec);
+            populateSelect('sel-act-lap', state.actSession, state.actLapIdx);
+            $('st-badge').textContent = 'CSV LOADED';
+            $('sub-title').textContent = 'Active: ' + state.actSession.name + ' / Ref: ' + state.refSession.name;
+            return;
+          }
         } else {
+          state.targetRefSec = null;
           state.refSession = sess;
           state.refLapIdx = sess.bestIdx;
+          state.savedRefSession = sess;
+          state.savedRefLapIdx = sess.bestIdx;
         }
+        updatePresetButtonsUI();
         populateSelect('sel-act-lap', state.actSession, state.actLapIdx);
         populateSelect('sel-ref-lap', state.refSession, state.refLapIdx);
         $('st-badge').textContent = 'CSV LOADED';
@@ -2305,6 +2531,10 @@ input[type="range"] {
     state.refSession = demo.ref;
     state.actLapIdx = demo.act.bestIdx;
     state.refLapIdx = demo.ref.bestIdx;
+    state.savedRefSession = demo.ref;
+    state.savedRefLapIdx = demo.ref.bestIdx;
+    state.targetRefSec = null;
+    updatePresetButtonsUI();
     populateSelect('sel-act-lap', state.actSession, state.actLapIdx);
     populateSelect('sel-ref-lap', state.refSession, state.refLapIdx);
     $('st-badge').textContent = 'DEMO';
@@ -2357,12 +2587,32 @@ input[type="range"] {
   });
   $('sel-act-lap').addEventListener('change', function(e) {
     state.actLapIdx = parseInt(e.target.value, 10) || 0;
-    recomputeAndRender();
+    if (state.targetRefSec !== null) {
+      applyTargetRefPreset(state.targetRefSec);
+    } else {
+      recomputeAndRender();
+    }
   });
   $('sel-ref-lap').addEventListener('change', function(e) {
     state.refLapIdx = parseInt(e.target.value, 10) || 0;
+    if (state.refSession && state.refSession.isModel) {
+      var lap = state.refSession.laps[state.refLapIdx];
+      if (lap && lap.targetSec) {
+        state.targetRefSec = lap.targetSec;
+        updatePresetButtonsUI();
+      }
+    }
     recomputeAndRender();
   });
+
+  var presetBtns = document.querySelectorAll('.preset-btn[data-target-sec]');
+  for (var pb = 0; pb < presetBtns.length; pb++) {
+    presetBtns[pb].addEventListener('click', function(e) {
+      var sec = parseInt(e.currentTarget.getAttribute('data-target-sec'), 10);
+      if (isFinite(sec)) applyTargetRefPreset(sec);
+    });
+  }
+  $('btn-ref-csv-restore').addEventListener('click', restoreCsvRefSession);
   $('seek-slider').addEventListener('input', function(e) {
     setPlaying(false);
     seekToFrac((parseInt(e.target.value, 10) || 0) / 1000);
