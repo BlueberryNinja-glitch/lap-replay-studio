@@ -1,0 +1,1188 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>LAP REPLAY STUDIO v2</title>
+<style>
+:root{
+  --bg:#090d14;--card:#111827;--inset:#0b111d;--ctrl:#1e293b;
+  --bdr:#243247;--bdr2:#364a66;--txt:#f8fafc;--sub:#94a3b8;--dim:#64748b;
+  --cyan:#22d3ee;--amber:#f59e0b;--green:#10b981;--rose:#f43f5e;--violet:#a78bfa;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;width:100%;max-width:100%;overflow-x:hidden;background:var(--bg);color:var(--txt);font-family:var(--sans);font-size:13px;line-height:1.4;}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;}
+#js-warn{background:#b91c1c;color:#fff;padding:10px;font-weight:800;font-size:12px;text-align:center;}
+
+.wrap{max-width:1200px;margin:0 auto;padding:10px 10px 44px;display:flex;flex-direction:column;gap:10px;}
+.card{background:var(--card);border:1px solid var(--bdr);border-radius:12px;padding:12px;box-shadow:0 6px 18px rgba(0,0,0,.38);}
+
+.hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
+.brand{display:flex;align-items:center;gap:10px;}
+.brand-bar{width:4px;height:32px;border-radius:4px;background:linear-gradient(180deg,var(--amber),var(--cyan));}
+.brand h1{margin:0;font-size:15.5px;font-weight:900;letter-spacing:.03em;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.badge{font-size:10px;font-weight:800;padding:2px 7px;border-radius:99px;border:1px solid rgba(16,185,129,.45);background:rgba(16,185,129,.15);color:var(--green);}
+.badge.warn{border-color:rgba(245,158,11,.5);background:rgba(245,158,11,.15);color:var(--amber);}
+.subtxt{font-size:11px;color:var(--sub);margin-top:2px;}
+
+.actions,.btn-grp{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-height:36px;padding:6px 11px;border-radius:8px;border:1px solid var(--bdr2);
+  background:var(--ctrl);color:var(--txt);font-family:var(--sans);font-size:12px;font-weight:700;
+  cursor:pointer;user-select:none;
+}
+.btn:active{transform:scale(.97);}
+.btn-amb{background:#b45309;border-color:var(--amber);color:#fff;}
+.btn-cyn{background:#0e7490;border-color:var(--cyan);color:#fff;}
+.btn-act{background:rgba(34,211,238,.16);border-color:var(--cyan);color:var(--cyan);}
+.btn-play{background:var(--amber);border-color:#fcd34d;color:#090d14;font-weight:900;min-width:86px;}
+.btn-play.playing{background:var(--rose);border-color:#fda4af;color:#fff;}
+.sel-sm{min-height:36px;background:var(--ctrl);color:var(--txt);border:1px solid var(--bdr2);border-radius:8px;padding:4px 8px;font-size:12px;font-weight:700;outline:none;}
+
+/* Physics Panel */
+.phys-panel{display:none;flex-direction:column;gap:10px;border-color:rgba(34,211,238,.45);}
+.phys-panel.open{display:flex;}
+.cg-bar{display:flex;justify-content:space-around;gap:10px;flex-wrap:wrap;background:var(--inset);border:1px solid var(--bdr2);border-radius:8px;padding:8px 12px;}
+.cg-item{text-align:center;}
+.cg-lbl{font-size:10px;color:var(--sub);font-weight:700;}
+.cg-val{font-size:15px;font-weight:900;color:var(--cyan);}
+.phys-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;}
+@media(min-width:740px){.phys-grid{grid-template-columns:repeat(3,1fr);}}
+.pbox{background:var(--inset);border:1px solid var(--bdr);border-radius:8px;padding:7px 9px;display:flex;flex-direction:column;gap:4px;}
+.pbox label{font-size:11px;font-weight:700;color:var(--sub);display:flex;justify-content:space-between;}
+.num-in,.sel-in{width:100%;background:var(--card);color:var(--txt);border:1px solid var(--bdr2);border-radius:6px;padding:6px 8px;font-size:12.5px;font-weight:700;outline:none;}
+.num-in{font-family:var(--mono);}
+
+/* Summary Bar */
+.sum-grid{display:grid;grid-template-columns:1fr;gap:8px;}
+@media(min-width:820px){.sum-grid{grid-template-columns:1.1fr 1.1fr .9fr;}}
+.fbox{background:var(--inset);border:1px solid var(--bdr);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:6px;}
+.fbox.la{border-left:3px solid var(--amber);}
+.fbox.lb{border-left:3px solid var(--cyan);}
+.fbox.lc{border-left:3px solid var(--green);}
+.mini-stats{display:flex;flex-wrap:wrap;gap:8px;font-size:11px;color:var(--sub);}
+.mini-stats strong{color:var(--txt);}
+
+/* Peak Metrics Summary Grid */
+.peak-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;}
+@media(min-width:740px){.peak-grid{grid-template-columns:repeat(4,1fr);}}
+.peak-card{background:var(--inset);border:1px solid var(--bdr);border-radius:10px;padding:9px 10px;display:flex;flex-direction:column;gap:4px;}
+.peak-card.pk-spd{border-top:3px solid var(--amber);}
+.peak-card.pk-g{border-top:3px solid var(--green);}
+.peak-card.pk-l{border-top:3px solid var(--violet);}
+.peak-card.pk-r{border-top:3px solid var(--cyan);}
+.pk-head{display:flex;justify-content:space-between;align-items:center;gap:4px;font-size:10.5px;font-weight:800;color:var(--sub);}
+.pk-diff{font-size:10px;font-weight:900;padding:1px 6px;border-radius:99px;background:rgba(148,163,184,.15);color:var(--txt);}
+.pk-diff.up{background:rgba(16,185,129,.18);color:var(--green);}
+.pk-diff.dn{background:rgba(244,63,94,.18);color:var(--rose);}
+.pk-main{font-size:19px;font-weight:900;color:#fff;line-height:1.15;}
+.pk-sub{font-size:10.5px;color:var(--sub);display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap;}
+.pk-sub strong{color:var(--txt);}
+.pk-row{display:flex;justify-content:space-between;align-items:baseline;font-size:11px;color:var(--sub);}
+.pk-row strong{color:#fff;font-size:12.5px;}
+
+/* Main Grid */
+.main-grid{display:grid;grid-template-columns:1fr;gap:10px;}
+@media(min-width:900px){.main-grid{grid-template-columns:1.2fr 1fr;}}
+.card-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
+.card-ttl{font-size:13.5px;font-weight:800;}
+.chk-lbl{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;color:var(--sub);cursor:pointer;}
+.chk-lbl input{accent-color:var(--cyan);width:15px;height:15px;}
+
+.svg-box{position:relative;width:100%;background:var(--inset);border:1px solid var(--bdr);border-radius:8px;overflow:hidden;}
+.svg-box svg{display:block;width:100%;height:auto;}
+.legend-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:6px 10px;background:#0d1422;border-top:1px solid var(--bdr);font-size:10.5px;font-weight:700;color:var(--sub);}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px;vertical-align:middle;}
+
+/* HUD & Gauges */
+.hud-stack{display:flex;flex-direction:column;gap:8px;}
+.hud-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.tile{background:var(--inset);border:1px solid var(--bdr);border-radius:8px;padding:8px 10px;}
+.tile.t-amb{border-top:3px solid var(--amber);}
+.tile.t-cyn{border-top:3px solid var(--cyan);}
+.tlbl{font-size:10px;font-weight:800;color:var(--sub);display:flex;justify-content:space-between;align-items:center;gap:4px;}
+.tval{font-size:21px;font-weight:900;color:#fff;margin-top:2px;line-height:1.15;}
+.tsub{font-size:11px;font-weight:700;color:var(--sub);margin-top:2px;}
+.gauge-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.gcard{background:var(--inset);border:1px solid var(--bdr);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:4px;}
+.gcard svg{display:block;width:100%;height:auto;}
+
+/* Playback */
+.scrub-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:11.5px;font-weight:700;color:var(--sub);margin-bottom:4px;}
+.scrub-meta strong{color:var(--txt);}
+input[type="range"].scrub{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:99px;background:var(--inset);border:1px solid var(--bdr2);outline:none;margin:6px 0;}
+input[type="range"].scrub::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:22px;height:22px;border-radius:50%;background:var(--amber);border:2px solid #fff;cursor:pointer;}
+.play-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:4px;}
+.clegend{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;font-weight:700;}
+
+/* Sector Table */
+.tbl-wrap{width:100%;overflow-x:auto;}
+table.sec-tbl{width:100%;border-collapse:collapse;font-size:11.5px;min-width:520px;}
+.sec-tbl th,.sec-tbl td{padding:7px 8px;border-bottom:1px solid var(--bdr);text-align:right;white-space:nowrap;}
+.sec-tbl th{color:var(--sub);font-weight:800;background:var(--inset);font-size:10.5px;}
+.sec-tbl th:first-child,.sec-tbl td:first-child{text-align:left;font-weight:800;}
+.sec-tbl tr.fast-row{background:rgba(16,185,129,.10);}
+.sec-tbl tr.slow-row{background:rgba(244,63,94,.10);}
+.c-fast{color:var(--green);font-weight:900;}
+.c-slow{color:var(--rose);font-weight:900;}
+
+#toast{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;background:#1e293b;color:#fff;border:1px solid var(--cyan);border-radius:8px;padding:8px 14px;font-size:12px;font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .2s;max-width:92vw;text-align:center;}
+#toast.show{opacity:1;}
+#debug-bar{position:fixed;left:0;right:0;bottom:0;z-index:9998;background:#070a10;border-top:1px solid var(--bdr);padding:5px 12px;font-size:10.5px;color:var(--sub);display:flex;justify-content:space-between;gap:10px;}
+#debug-bar.err{background:#7f1d1d;color:#fecaca;border-top-color:#f87171;font-weight:800;}
+</style>
+</head>
+<body>
+
+<div id="js-warn">⚠️ JavaScriptが無効です。HTML Viewer Q / Safari / Chrome で開いてください</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<main class="wrap">
+  <!-- 1. HEADER -->
+  <section class="card">
+    <div class="hdr">
+      <div class="brand">
+        <div class="brand-bar"></div>
+        <div>
+          <h1>
+            LAP REPLAY STUDIO v2
+            <span id="status-badge" class="badge">INIT</span>
+            <span id="gps-badge" class="badge warn">GPS: 1Hz (Demo)</span>
+          </h1>
+          <div id="session-info" class="subtxt">袖ヶ浦 実測2枠比較デモ (2枠目 Lap12 vs 1枠目 Lap11)</div>
+        </div>
+      </div>
+      <div class="actions">
+        <label class="btn btn-amb">📂 Active CSV (比較)<input type="file" id="csvActive" accept=".csv,text/csv,.txt" style="display:none"></label>
+        <label class="btn btn-cyn">📂 Ref CSV (基準)<input type="file" id="csvRef" accept=".csv,text/csv,.txt" style="display:none"></label>
+        <button type="button" id="btnDemo" class="btn">🏁 袖ヶ浦 実測デモ</button>
+        <button type="button" id="btnPhys" class="btn">⚙ 車両・物理設定 ▾</button>
+        <select id="selSmooth" class="sel-sm" title="平滑化">
+          <option value="0">平滑: OFF</option>
+          <option value="0.2" selected>平滑: 0.2s</option>
+          <option value="0.4">平滑: 0.4s</option>
+          <option value="0.6">平滑: 0.6s</option>
+        </select>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. VEHICLE & PHYSICS SETTINGS -->
+  <section id="physPanel" class="card phys-panel">
+    <div class="hdr">
+      <div>
+        <div class="card-ttl">車両・ライダー質量＆重心物理設定</div>
+        <div class="subtxt">横Gから合成重心バンク角(CoG)を算出し、リアタイヤ幅とハングオフ移動量で実車体バンク角(Bike)を分離</div>
+      </div>
+      <div class="btn-grp">
+        <button type="button" class="btn preset-btn btn-act" data-preset="zx10r">ZX-10R (2017)</button>
+        <button type="button" class="btn preset-btn" data-preset="xsr700">XSR700 (2024)</button>
+        <button type="button" class="btn preset-btn" data-preset="ninja400">Ninja 400 (2022)</button>
+      </div>
+    </div>
+    <div class="cg-bar mono">
+      <div class="cg-item"><div class="cg-lbl">合成総重量 (M)</div><div id="outMass" class="cg-val">281.0 kg</div></div>
+      <div class="cg-item"><div class="cg-lbl">合成重心高 (H_cog)</div><div id="outHcg" class="cg-val">0.649 m</div></div>
+    </div>
+    <div class="phys-grid">
+      <div class="pbox"><label><span>バイク装備重量</span><span class="mono">kg</span></label><input type="number" id="inBikeMass" class="num-in" step="1" value="206"></div>
+      <div class="pbox"><label><span>ライダー重量(装備込)</span><span class="mono">kg</span></label><input type="number" id="inRiderMass" class="num-in" step="1" value="75"></div>
+      <div class="pbox"><label><span>バイク重心高</span><span class="mono">m</span></label><input type="number" id="inBikeCog" class="num-in" step="0.01" value="0.54"></div>
+      <div class="pbox"><label><span>ライダー重心高</span><span class="mono">m</span></label><input type="number" id="inRiderCog" class="num-in" step="0.01" value="0.95"></div>
+      <div class="pbox"><label><span>リアタイヤ幅</span><span class="mono">mm</span></label><input type="number" id="inTireW" class="num-in" step="5" value="190"></div>
+      <div class="pbox"><label><span>最大ハングオフ量</span><span class="mono">mm</span></label><input type="number" id="inHang" class="num-in" step="10" value="180"></div>
+    </div>
+  </section>
+
+  <!-- 2.5 SESSION PEAK METRICS SUMMARY -->
+  <section class="card">
+    <div class="peak-grid">
+      <div class="peak-card pk-spd">
+        <div class="pk-head"><span>最高速 (Max Speed)</span><span id="pkSpdDiff" class="pk-diff mono">+0.0</span></div>
+        <div class="pk-main mono"><span id="pkSpdAct">--.-</span> <span style="font-size:11px;color:var(--sub)">km/h</span></div>
+        <div class="pk-sub mono"><span>Ref: <strong id="pkSpdRef">--.-</strong> km/h</span></div>
+      </div>
+      <div class="peak-card pk-g">
+        <div class="pk-head"><span>最大G (Act / Ref)</span><span class="mono" style="color:var(--green)">Accel / Brk</span></div>
+        <div class="pk-row mono"><span>加速 +G</span><strong><span id="pkAccAct">--</span> / <span id="pkAccRef" style="color:var(--cyan)">--</span></strong></div>
+        <div class="pk-row mono"><span>減速 -G</span><strong><span id="pkBrkAct">--</span> / <span id="pkBrkRef" style="color:var(--cyan)">--</span></strong></div>
+        <div class="pk-row mono"><span>横G L/R</span><strong><span id="pkLatAct">--</span> / <span id="pkLatRef" style="color:var(--cyan)">--</span></strong></div>
+      </div>
+      <div class="peak-card pk-l">
+        <div class="pk-head"><span>最大左バンク角 (L)</span><span id="pkLeanLDiff" class="pk-diff mono">0.0°</span></div>
+        <div class="pk-main mono"><span id="pkLeanLAct">--.-°</span> <span style="font-size:10px;color:var(--amber)">Bike</span></div>
+        <div class="pk-sub mono"><span>CoG: <strong id="pkCogLAct">--.-°</strong></span><span>Ref: <strong id="pkLeanLRef" style="color:var(--cyan)">--.-°</strong> (<span id="pkCogLRef">--.-°</span>)</span></div>
+      </div>
+      <div class="peak-card pk-r">
+        <div class="pk-head"><span>最大右バンク角 (R)</span><span id="pkLeanRDiff" class="pk-diff mono">0.0°</span></div>
+        <div class="pk-main mono"><span id="pkLeanRAct">--.-°</span> <span style="font-size:10px;color:var(--amber)">Bike</span></div>
+        <div class="pk-sub mono"><span>CoG: <strong id="pkCogRAct">--.-°</strong></span><span>Ref: <strong id="pkLeanRRef" style="color:var(--cyan)">--.-°</strong> (<span id="pkCogRRef">--.-°</span>)</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. LAP SELECTOR & SUMMARY BAR -->
+  <section class="card">
+    <div class="sum-grid">
+      <div class="fbox la">
+        <div class="tlbl"><span style="color:var(--amber)">Active (比較セッション)</span><span id="sumActTime" class="mono" style="color:#fff">--:--.--</span></div>
+        <select id="selLapA" class="sel-in"></select>
+        <div id="sumActStats" class="mini-stats mono">Max -- km/h | Brk --G | Acc --G | Lean R--°/L--°</div>
+      </div>
+      <div class="fbox lb">
+        <div class="tlbl"><span style="color:var(--cyan)">Ref (基準セッション)</span><span id="sumRefTime" class="mono" style="color:#fff">--:--.--</span></div>
+        <select id="selLapB" class="sel-in"></select>
+        <div id="sumRefStats" class="mini-stats mono">Max -- km/h | Brk --G | Acc --G | Lean R--°/L--°</div>
+      </div>
+      <div class="fbox lc">
+        <div class="tlbl"><span style="color:var(--green)">セッション比較＆理論ベスト</span></div>
+        <div class="mono" style="display:flex;justify-content:space-between;align-items:baseline;">
+          <span style="font-size:11px;color:var(--sub)">トータルΔt:</span>
+          <strong id="sumTotalDelta" style="font-size:17px;">0.00s</strong>
+        </div>
+        <div class="mono" style="display:flex;justify-content:space-between;align-items:baseline;">
+          <span style="font-size:11px;color:var(--sub)">理論ベスト (Bestセクター合成):</span>
+          <strong id="sumTheoBest" style="font-size:15px;color:var(--green)">--:--.--</strong>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. MAIN: SVG TRACK MAP + LIVE HUD -->
+  <div class="main-grid">
+    <section class="card">
+      <div class="card-hd">
+        <div>
+          <div class="card-ttl">コースマップ＆2枠軌跡リプレイ</div>
+          <div id="mapSub" class="subtxt">袖ヶ浦フォレストレースウェイ (2,375m・時計回り)</div>
+        </div>
+        <div class="btn-grp">
+          <label class="chk-lbl"><input type="checkbox" id="chkLabels" checked>コーナー名</label>
+          <button type="button" id="btnColSpd" class="btn btn-act">速度色</button>
+          <button type="button" id="btnColLean" class="btn">バンク角色</button>
+        </div>
+      </div>
+      <div class="svg-box">
+        <svg id="trackSvg" viewBox="0 0 600 520" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <filter id="glowA" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+          <rect x="0" y="0" width="600" height="520" fill="#0b111d"/>
+          <g id="svgTrackBase"></g>
+          <g id="svgTrackRef"></g>
+          <g id="svgTrackHeat"></g>
+          <g id="svgTrackMarkers"></g>
+          <g id="svgTrackLabels"></g>
+          <g id="svgTrackDots">
+            <circle id="dotRef" cx="-50" cy="-50" r="6" fill="#22d3ee" stroke="#090d14" stroke-width="2"/>
+            <circle id="dotAct" cx="-50" cy="-50" r="8" fill="#f59e0b" stroke="#ffffff" stroke-width="2.5" filter="url(#glowA)"/>
+          </g>
+        </svg>
+        <div class="legend-bar">
+          <div><span style="margin-right:10px"><i class="dot" style="background:var(--amber)"></i>Active</span><span><i class="dot" style="background:var(--cyan)"></i>Ref</span></div>
+          <span id="heatText">青:低速 → 緑:中速 → 赤:高速</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card hud-stack">
+      <div class="hud-row">
+        <div class="tile t-amb">
+          <div class="tlbl"><span style="color:var(--amber)">車速 (Active vs Ref)</span><span id="hudSpdDiff" class="mono">+0.0 km/h</span></div>
+          <div class="tval mono"><span id="hudSpd">0.0</span> <span style="font-size:12px;color:var(--sub)">km/h</span></div>
+          <div class="tsub mono">Ref車速: <strong id="hudRefSpd">0.0</strong> km/h</div>
+        </div>
+        <div class="tile t-cyn">
+          <div class="tlbl"><span>リアルタイム Δt (Active - Ref)</span><span id="hudDistPct" class="mono">0.0%</span></div>
+          <div id="hudDelta" class="tval mono">0.00s</div>
+          <div class="tsub mono">前後 <strong id="hudLonG">0.00G</strong> / 横 <strong id="hudLatG">0.00G</strong></div>
+        </div>
+      </div>
+
+      <div class="gauge-row">
+        <div class="gcard">
+          <div class="tlbl"><span>バンク角 (Bike / CoG)</span><span id="hudLeanTxt" class="mono" style="color:var(--amber)">0.0°</span></div>
+          <svg id="leanSvg" viewBox="0 0 220 155" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+            <path d="M 30 125 A 85 85 0 0 1 190 125" fill="none" stroke="#1e293b" stroke-width="11" stroke-linecap="round"/>
+            <text x="26" y="142" fill="#64748b" font-size="10" font-family="monospace" text-anchor="middle">60°L</text>
+            <text x="110" y="26" fill="#64748b" font-size="10" font-family="monospace" text-anchor="middle">0°</text>
+            <text x="194" y="142" fill="#64748b" font-size="10" font-family="monospace" text-anchor="middle">60°R</text>
+            <line id="needleCog" x1="110" y1="125" x2="110" y2="42" stroke="#a78bfa" stroke-width="2.5" stroke-dasharray="4,3" stroke-linecap="round"/>
+            <line id="needleBike" x1="110" y1="125" x2="110" y2="45" stroke="#f59e0b" stroke-width="4.5" stroke-linecap="round"/>
+            <circle cx="110" cy="125" r="6" fill="#ffffff"/>
+          </svg>
+          <div class="tsub mono" style="text-align:center">CoG: <strong id="hudCogTxt" style="color:var(--violet)">0.0°</strong></div>
+        </div>
+        <div class="gcard">
+          <div class="tlbl"><span>G-G 摩擦円 (SVG)</span><span id="hudGTotal" class="mono">0.00G</span></div>
+          <svg id="gSvg" viewBox="0 0 220 155" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="110" cy="78" r="56" fill="none" stroke="#243247" stroke-width="1.2"/>
+            <circle cx="110" cy="78" r="37" fill="none" stroke="#243247" stroke-width="1"/>
+            <circle cx="110" cy="78" r="19" fill="none" stroke="#243247" stroke-width="1"/>
+            <line x1="50" y1="78" x2="170" y2="78" stroke="#243247" stroke-width="1"/>
+            <line x1="110" y1="18" x2="110" y2="138" stroke="#243247" stroke-width="1"/>
+            <text x="110" y="13" fill="#64748b" font-size="9.5" font-family="monospace" text-anchor="middle">BRK 1.5G</text>
+            <text x="110" y="150" fill="#64748b" font-size="9.5" font-family="monospace" text-anchor="middle">ACC 1.5G</text>
+            <line id="gVec" x1="110" y1="78" x2="110" y2="78" stroke="#22d3ee" stroke-width="2" stroke-opacity="0.6"/>
+            <circle id="gDot" cx="110" cy="78" r="6.5" fill="#10b981" stroke="#ffffff" stroke-width="2"/>
+          </svg>
+          <div class="tsub mono" style="text-align:center">L(+) / R(-) 横G対応</div>
+        </div>
+      </div>
+
+      <!-- Playback Box -->
+      <div class="tile">
+        <div class="scrub-meta mono">
+          <span>経過: <strong id="hudTime">00:00.00</strong></span>
+          <span>距離: <strong id="hudDist">0 m / 2375 m</strong></span>
+        </div>
+        <input type="range" id="scrubber" class="scrub" min="0" max="1000" value="0">
+        <div class="play-bar">
+          <div class="btn-grp">
+            <button type="button" id="btnPlay" class="btn btn-play">▶ 再生</button>
+            <button type="button" id="btnBack" class="btn mono">-2%</button>
+            <button type="button" id="btnFwd" class="btn mono">+2%</button>
+          </div>
+          <div class="btn-grp">
+            <button type="button" class="btn mono spd-btn" data-spd="0.5">0.5x</button>
+            <button type="button" class="btn mono spd-btn btn-act" data-spd="1">1x</button>
+            <button type="button" class="btn mono spd-btn" data-spd="2">2x</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 5. SYNCHRONIZED TELEMETRY CHARTS (SVG) -->
+  <section class="card">
+    <div class="card-hd">
+      <div>
+        <div class="card-ttl">同期テレメトリーチャート (タップ／ドラッグでシーク)</div>
+        <div class="subtxt">上段: 車速比較 / 中段: デルタタイム Δt (緑:先行・赤:遅れ) / 下段: 前後G &amp; 横G</div>
+      </div>
+      <div class="clegend">
+        <span style="color:var(--amber)">━ Active速度</span>
+        <span style="color:var(--cyan)">┅ Ref速度</span>
+        <span style="color:var(--green)">■ 先行(-Δt)</span>
+        <span style="color:var(--rose)">■ 遅れ(+Δt)</span>
+        <span style="color:var(--violet)">━ 横G</span>
+      </div>
+    </div>
+    <div class="svg-box" style="touch-action:none;cursor:crosshair;">
+      <svg id="chartSvg" viewBox="0 0 800 310" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+        <rect x="0" y="0" width="800" height="310" fill="#0b111d"/>
+        <!-- Dividers -->
+        <line x1="52" y1="104" x2="790" y2="104" stroke="#1e293b" stroke-width="1"/>
+        <line x1="52" y1="204" x2="790" y2="204" stroke="#1e293b" stroke-width="1"/>
+        <!-- Zero lines -->
+        <line x1="52" y1="154" x2="790" y2="154" stroke="#334155" stroke-width="1" stroke-dasharray="4,4"/>
+        <line x1="52" y1="256" x2="790" y2="256" stroke="#334155" stroke-width="1" stroke-dasharray="4,4"/>
+        <!-- Axis Labels -->
+        <text x="46" y="20" fill="#94a3b8" font-size="11" font-family="monospace" text-anchor="end">km/h</text>
+        <text x="46" y="122" fill="#94a3b8" font-size="11" font-family="monospace" text-anchor="end">Δt(s)</text>
+        <text x="46" y="222" fill="#94a3b8" font-size="11" font-family="monospace" text-anchor="end">G</text>
+        <!-- Delta Fills -->
+        <path id="pathDeltaFast" fill="rgba(16,185,129,0.28)" stroke="none"/>
+        <path id="pathDeltaSlow" fill="rgba(244,63,94,0.28)" stroke="none"/>
+        <path id="pathDeltaLine" fill="none" stroke="#e2e8f0" stroke-width="1.8"/>
+        <!-- Speed -->
+        <path id="pathSpdRef" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-dasharray="5,4"/>
+        <path id="pathSpdAct" fill="none" stroke="#f59e0b" stroke-width="2.2"/>
+        <!-- G -->
+        <path id="pathLatG" fill="none" stroke="#a78bfa" stroke-width="1.6"/>
+        <path id="pathLonG" fill="none" stroke="#10b981" stroke-width="1.8"/>
+        <!-- Cursor -->
+        <line id="chartCursor" x1="52" y1="6" x2="52" y2="304" stroke="#ffffff" stroke-width="1.8"/>
+      </svg>
+    </div>
+  </section>
+
+  <!-- 6. 7-SECTOR COMPARISON TABLE -->
+  <section class="card">
+    <div class="card-hd">
+      <div>
+        <div id="secTitle" class="card-ttl">袖ヶ浦 7セクター比較表</div>
+        <div class="subtxt">緑ハイライト: Activeが先行したセクター / 赤ハイライト: ロスが大きいセクター</div>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table class="sec-tbl mono">
+        <thead>
+          <tr>
+            <th>セクター</th>
+            <th>距離区間</th>
+            <th>Activeタイム</th>
+            <th>Refタイム</th>
+            <th>区間差 (Δt)</th>
+            <th>ボトム速度 (Act / Ref)</th>
+            <th>最大バンク (Act / Ref)</th>
+          </tr>
+        </thead>
+        <tbody id="secBody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<div id="debug-bar" class="mono">
+  <span id="dbg-msg">起動中...</span>
+  <span>v2 DUAL-SESSION / SVG OFFLINE</span>
+</div>
+
+<script>
+(function(){
+  'use strict';
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  var G = 9.80665, D2R = Math.PI / 180, R2D = 180 / Math.PI;
+
+  window.onerror = function(msg, src, line){
+    var b = document.getElementById('debug-bar'), t = document.getElementById('dbg-msg');
+    if(b && t){ b.classList.add('err'); t.textContent = 'ERR: ' + msg + ' (L' + line + ')'; }
+    return false;
+  };
+
+  var PRESETS = {
+    zx10r:    { name:'ZX-10R (2017)',    bikeMass:206, bikeCog:0.54, tireW:190, riderMass:75, riderCog:0.95, hang:180 },
+    xsr700:   { name:'XSR700 (2024)',    bikeMass:188, bikeCog:0.56, tireW:180, riderMass:75, riderCog:0.98, hang:120 },
+    ninja400: { name:'Ninja 400 (2022)', bikeMass:167, bikeCog:0.53, tireW:150, riderMass:75, riderCog:0.93, hang:150 }
+  };
+
+  // Exact 48 real GPS-derived Sodegaura waypoints: [x, y, v1_kmh(Ref), v2_kmh(Act), latG1, latG2]
+  var DEMO_WP = [
+    [0.0,0.0,143.9,154.7,0.04,0.0],[34.0,58.7,117.2,127.5,-0.02,-0.08],[63.7,106.9,93.9,99.3,-0.14,-0.14],
+    [92.4,138.4,74.9,76.3,-0.5,-0.54],[128.9,148.5,75.3,76.7,-0.74,-0.73],[174.1,129.0,106.4,102.2,-0.6,-0.6],
+    [224.4,94.8,120.4,114.6,-0.08,0.05],[272.4,55.8,107.5,102.2,-0.38,-0.33],[304.1,8.2,107.2,101.5,-0.83,-0.78],
+    [312.4,-50.9,124.2,120.6,-0.41,-0.27],[311.3,-122.9,135.1,132.8,0.05,0.01],[311.0,-191.0,113.5,113.5,-0.06,-0.03],
+    [306.7,-244.8,93.9,91.7,-0.44,-0.58],[283.1,-286.7,90.3,88.4,-0.7,-0.63],[248.9,-311.9,72.7,72.7,-0.3,-0.27],
+    [217.7,-319.4,54.2,50.7,-0.51,-0.51],[195.9,-302.5,59.7,54.0,-0.78,-0.71],[192.5,-264.5,81.6,81.4,-0.78,-0.68],
+    [208.5,-216.2,108.5,113.6,-0.25,-0.28],[235.2,-160.7,114.3,123.3,-0.05,-0.01],[259.5,-105.9,104.1,105.8,0.34,0.3],
+    [268.1,-53.5,99.2,94.1,0.5,0.58],[258.6,-4.8,86.1,89.4,0.62,0.64],[229.8,26.5,77.5,78.7,0.63,0.67],
+    [190.9,32.2,77.0,74.2,0.83,0.73],[151.6,14.2,86.6,89.0,0.57,0.68],[117.0,-25.8,109.8,119.7,0.4,0.16],
+    [84.9,-74.7,109.6,129.4,-0.26,-0.36],[43.0,-113.8,106.7,113.8,-0.38,-0.27],[3.2,-145.7,84.2,83.9,0.36,0.15],
+    [-17.2,-179.9,72.2,67.5,0.58,0.5],[-14.7,-215.9,67.5,66.3,0.64,0.84],[14.4,-238.7,72.2,74.6,0.84,0.68],
+    [57.2,-242.5,87.5,88.2,0.56,0.66],[102.4,-233.0,71.6,69.6,0.04,0.09],[133.8,-230.0,48.1,44.4,-0.47,-0.42],
+    [149.2,-243.7,40.9,41.6,-0.47,-0.56],[143.0,-269.5,59.2,46.0,-0.67,-0.52],[104.5,-289.7,82.5,74.6,-0.81,-0.63],
+    [48.8,-300.1,112.5,104.6,-0.24,-0.19],[-12.0,-305.2,108.9,107.6,-0.31,-0.25],[-67.8,-297.9,93.4,89.4,-0.36,-0.26],
+    [-106.5,-278.2,76.1,72.0,-0.71,-0.34],[-123.1,-241.0,84.6,72.8,-0.8,-0.64],[-114.1,-192.1,103.2,102.4,-0.66,-1.01],
+    [-84.1,-137.6,132.5,133.9,-0.17,-0.07],[-43.6,-71.4,153.1,164.8,0.04,0.06],[-1.0,-0.6,145.5,166.3,0.01,0.03]
+  ];
+
+  var SODE_LABELS = [
+    {t:'S/F', x:0, y:0, c:'#f59e0b'}, {t:'1C 40R', x:129, y:148, c:'#e2e8f0'},
+    {t:'2C 95R', x:304, y:8, c:'#e2e8f0'}, {t:'3C 70R', x:283, y:-287, c:'#e2e8f0'},
+    {t:'4C 25R', x:210, y:-320, c:'#e2e8f0'}, {t:'複合左', x:191, y:32, c:'#e2e8f0'},
+    {t:'左55R', x:-15, y:-216, c:'#e2e8f0'}, {t:'ヘアピン 25R', x:149, y:-244, c:'#e2e8f0'},
+    {t:'最終 50R', x:-123, y:-241, c:'#e2e8f0'}
+  ];
+
+  var st = {
+    actSess: { name:'', gpsHz:1, laps:[] },
+    refSess: { name:'', gpsHz:1, laps:[] },
+    idxA: 0, idxB: 0,
+    smoothSec: 0.2, colorMode: 'speed', showLabels: true,
+    playing: false, playSpd: 1, normPos: 0, lastTs: null,
+    phys: { bikeMass:206, riderMass:75, bikeCog:0.54, riderCog:0.95, tireW:190, hang:180 },
+    mapTf: { ox:0, oy:0, sc:1 }
+  };
+
+  var $ = function(id){ return document.getElementById(id); };
+  var ui = {};
+  function clamp(v, lo, hi){ return v < lo ? lo : (v > hi ? hi : v); }
+  function lerp(a, b, t){ return a + (b - a) * t; }
+  function svgEl(tag, attrs){
+    var el = document.createElementNS(SVG_NS, tag);
+    for(var k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+  var toastTid = null;
+  function toast(msg){
+    ui.toast.textContent = msg; ui.toast.classList.add('show');
+    if(toastTid) clearTimeout(toastTid);
+    toastTid = setTimeout(function(){ ui.toast.classList.remove('show'); }, 2800);
+  }
+  function setDbg(msg, isErr){ ui.dbgMsg.textContent = msg; ui.dbgBar.classList.toggle('err', !!isErr); }
+  function fmtTime(sec){
+    var s = Math.max(0, sec || 0), m = Math.floor(s / 60), r = (s % 60).toFixed(2);
+    if(r.length < 5) r = '0' + r;
+    return (m < 10 ? '0' + m : m) + ':' + r;
+  }
+  function fmtDelta(d){ return (d >= 0 ? '+' : '') + d.toFixed(2) + 's'; }
+  function fmtLean(deg){
+    if(Math.abs(deg) < 0.05) return '0.0°';
+    // +latG = Left turn, -latG = Right turn
+    return Math.abs(deg).toFixed(1) + '° ' + (deg > 0 ? 'L' : 'R');
+  }
+  function heatColor(t){
+    t = clamp(t, 0, 1);
+    var r, g, b;
+    if(t < 0.35){ var u = t/0.35; r = lerp(34,16,u); g = lerp(211,185,u); b = lerp(238,129,u); }
+    else if(t < 0.7){ var u2 = (t-0.35)/0.35; r = lerp(16,245,u2); g = lerp(185,158,u2); b = lerp(129,11,u2); }
+    else { var u3 = (t-0.7)/0.3; r = lerp(245,244,u3); g = lerp(158,63,u3); b = lerp(11,94,u3); }
+    return 'rgb(' + Math.round(r) + ',' + Math.round(g) + ',' + Math.round(b) + ')';
+  }
+
+  // =========================================================================
+  // 1. PHYSICS: MASS & CoG LEAN ANGLE
+  // =========================================================================
+  function calcLean(latG, p){
+    // latG: +Left, -Right
+    var thetaCogRad = Math.atan(latG);
+    var thetaCogDeg = thetaCogRad * R2D;
+    var sign = thetaCogDeg >= 0 ? 1 : -1;
+    var absCogRad = Math.abs(thetaCogRad), absCogDeg = Math.abs(thetaCogDeg);
+
+    var M = Math.max(1, p.bikeMass + p.riderMass);
+    var H = (p.bikeMass * p.bikeCog + p.riderMass * p.riderCog) / M;
+    var ratio = Math.min(1, Math.abs(latG) / 0.85);
+    var deltaHangRad = Math.atan((p.riderMass * (p.hang / 1000) * ratio) / Math.max(0.1, M * H));
+    var tireR = p.tireW / 2000;
+    var sinArg = clamp((tireR * Math.sin(absCogRad)) / Math.max(0.2, H - tireR), -0.9, 0.9);
+    var deltaTireRad = Math.asin(sinArg);
+    var bikeDeg = sign * Math.max(0, absCogDeg - deltaHangRad * R2D + deltaTireRad * R2D);
+    return { bike: bikeDeg, cog: thetaCogDeg };
+  }
+
+  function updatePhysReadout(){
+    var p = st.phys, M = p.bikeMass + p.riderMass;
+    var H = (p.bikeMass * p.bikeCog + p.riderMass * p.riderCog) / Math.max(1, M);
+    ui.outMass.textContent = M.toFixed(1) + ' kg';
+    ui.outHcg.textContent = H.toFixed(3) + ' m';
+  }
+
+  function smoothArr(arr, halfW){
+    if(halfW <= 0) return arr.slice();
+    var n = arr.length, out = new Array(n);
+    for(var i = 0; i < n; i++){
+      var s = 0, c = 0, j0 = Math.max(0, i - halfW), j1 = Math.min(n - 1, i + halfW);
+      for(var j = j0; j <= j1; j++){ s += arr[j]; c++; }
+      out[i] = s / c;
+    }
+    return out;
+  }
+
+  function processLap(lap){
+    var pts = lap.pts, n = pts.length;
+    if(n < 2) return;
+    var dtAvg = Math.max(0.02, lap.duration / Math.max(1, n - 1));
+    var halfW = Math.round((st.smoothSec / dtAvg) * 0.5);
+    var rawLat = pts.map(function(p){ return p.rawLatG; });
+    var rawLon = pts.map(function(p){ return p.rawLonG; });
+    var smLat = smoothArr(rawLat, halfW), smLon = smoothArr(rawLon, halfW);
+
+    var maxSpd = 0, maxBrk = 0, maxAcc = 0, maxLatL = 0, maxLatR = 0;
+    var maxL = 0, maxR = 0, maxCogL = 0, maxCogR = 0;
+    for(var i = 0; i < n; i++){
+      var p = pts[i];
+      p.latG = smLat[i]; p.lonG = smLon[i];
+      var ang = calcLean(p.latG, st.phys);
+      p.bikeLean = ang.bike; p.cogLean = ang.cog;
+      if(p.spdKmh > maxSpd) maxSpd = p.spdKmh;
+      if(p.lonG < 0 && -p.lonG > maxBrk) maxBrk = -p.lonG;
+      if(p.lonG > maxAcc) maxAcc = p.lonG;
+      if(p.latG > 0 && p.latG > maxLatL) maxLatL = p.latG;
+      if(p.latG < 0 && -p.latG > maxLatR) maxLatR = -p.latG;
+      if(p.bikeLean > 0 && p.bikeLean > maxL) maxL = p.bikeLean;
+      if(p.bikeLean < 0 && -p.bikeLean > maxR) maxR = -p.bikeLean;
+      if(p.cogLean > 0 && p.cogLean > maxCogL) maxCogL = p.cogLean;
+      if(p.cogLean < 0 && -p.cogLean > maxCogR) maxCogR = -p.cogLean;
+    }
+    if(lap.demoPeaks){
+      var dp = lap.demoPeaks;
+      maxSpd = dp.maxSpd; maxAcc = dp.maxAcc; maxBrk = dp.maxBrk;
+      maxLatL = dp.maxLatL; maxLatR = dp.maxLatR;
+      var angL = calcLean(maxLatL, st.phys), angR = calcLean(-maxLatR, st.phys);
+      maxCogL = Math.abs(angL.cog); maxL = Math.abs(angL.bike);
+      maxCogR = Math.abs(angR.cog); maxR = Math.abs(angR.bike);
+    }
+    lap.stats = { maxSpd:maxSpd, maxBrk:maxBrk, maxAcc:maxAcc, maxLatL:maxLatL, maxLatR:maxLatR, maxL:maxL, maxR:maxR, maxCogL:maxCogL, maxCogR:maxCogR };
+  }
+    lap.stats = { maxSpd:maxSpd, maxBrk:maxBrk, maxAcc:maxAcc, maxL:maxL, maxR:maxR };
+  }
+
+  function recomputeAll(){
+    st.actSess.laps.forEach(processLap);
+    st.refSess.laps.forEach(processLap);
+  }
+
+  // =========================================================================
+  // 2. BUILT-IN REAL SODEGAURA 2-SESSION DEMO (240 interpolated pts)
+  // =========================================================================
+  function buildDemoLap(id, label, isAct, targetDur){
+    var N = DEMO_WP.length, sub = 5, pts = [], dist = 0, t = 0;
+    for(var i = 0; i < N - 1; i++){
+      var a = DEMO_WP[i], b = DEMO_WP[i + 1];
+      for(var s = 0; s < sub; s++){
+        var u = s / sub;
+        var x = lerp(a[0], b[0], u), y = lerp(a[1], b[1], u);
+        var vKmh = lerp(isAct ? a[3] : a[2], isAct ? b[3] : b[2], u);
+        var latG = lerp(isAct ? a[5] : a[4], isAct ? b[5] : b[4], u);
+        if(pts.length > 0){
+          var prev = pts[pts.length - 1];
+          var ds = Math.hypot(x - prev.x, y - prev.y);
+          dist += ds;
+          var vAvgMs = Math.max(5, ((prev.spdKmh + vKmh) * 0.5) / 3.6);
+          t += ds / vAvgMs;
+        }
+        pts.push({ t:t, dist:dist, x:x, y:y, spdKmh:vKmh, rawLatG:latG, rawLonG:0, latG:latG, lonG:0, bikeLean:0, cogLean:0 });
+      }
+    }
+    // Scale elapsed time slightly so exact target duration matches real session (1:30.67 / 1:31.18)
+    var scaleT = targetDur / Math.max(1, t);
+    var totalDist = dist;
+    for(var k = 0; k < pts.length; k++){
+      pts[k].t *= scaleT;
+      pts[k].norm = totalDist > 0 ? pts[k].dist / totalDist : 0;
+    }
+    for(var j = 0; j < pts.length; j++){
+      var jP = Math.max(0, j - 1), jN = Math.min(pts.length - 1, j + 1);
+      var dt = Math.max(0.05, pts[jN].t - pts[jP].t);
+      var dv = (pts[jN].spdKmh - pts[jP].spdKmh) / 3.6;
+      pts[j].rawLonG = clamp((dv / dt) / G, -1.8, 1.4);
+    }
+    return { id:id, label:label, duration:targetDur, totalDist:totalDist, pts:pts, stats:{} };
+  }
+
+  function loadDemo(){
+    setPlaying(false);
+    var lapAct = buildDemoLap(12, '2枠目 Lap 12 (Smooth)', true, 91.18);
+    lapAct.demoPeaks = { maxSpd:175.2, maxAcc:0.65, maxBrk:0.48, maxLatL:0.85, maxLatR:1.04 };
+    var lapRef = buildDemoLap(11, '1枠目 Lap 11 (Best)', false, 90.67);
+    lapRef.demoPeaks = { maxSpd:156.4, maxAcc:0.55, maxBrk:0.50, maxLatL:0.90, maxLatR:0.93 };
+    st.actSess = { name:'袖ヶ浦 2枠目 (Demo)', gpsHz:1, laps:[lapAct] };
+    st.refSess = { name:'袖ヶ浦 1枠目 (Demo)', gpsHz:1, laps:[lapRef] };
+    st.idxA = 0; st.idxB = 0; st.normPos = 0;
+    recomputeAll();
+    updateGpsBadge();
+    refreshSelectors();
+    rebuildAllVisuals();
+    ui.sessionInfo.textContent = '袖ヶ浦 実測2枠比較デモ (2枠目 Lap12 1:31.18 vs 1枠目 Lap11 1:30.67)';
+    setDbg('READY: 袖ヶ浦2枠比較デモ読込済', false);
+  }
+
+  // =========================================================================
+  // 3. EXACT RACECHRONO v3 CSV PARSER
+  // =========================================================================
+  function parseRaceChronoV3(text, filename){
+    var lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+    var hdrIdx = -1, cols = [];
+    for(var i = 0; i < Math.min(lines.length, 50); i++){
+      var low = lines[i].toLowerCase();
+      if(low.indexOf('timestamp') !== -1 && low.indexOf('lap_number') !== -1){
+        hdrIdx = i;
+        cols = lines[i].split(',').map(function(s){ return s.trim().toLowerCase().replace(/^"|"$/g, ''); });
+        break;
+      }
+    }
+    if(hdrIdx === -1) throw new Error('RaceChrono v3 ヘッダ行(timestamp, lap_number)が見つかりません');
+
+    // Inspect next 2 rows for units & source
+    var dataStart = hdrIdx + 1, units = [];
+    for(var r = 0; r < 2 && dataStart < lines.length; r++){
+      var parts = lines[dataStart].split(',');
+      if(isNaN(parseFloat(parts[0]))){
+        if(r === 0) units = parts.map(function(s){ return s.trim().toLowerCase(); });
+        dataStart++;
+      } else break;
+    }
+
+    function firstCol(name){
+      for(var c = 0; c < cols.length; c++) if(cols[c] === name) return c;
+      for(var c2 = 0; c2 < cols.length; c2++) if(cols[c2].indexOf(name) !== -1) return c2;
+      return -1;
+    }
+    var cTime = firstCol('timestamp'), cLap = firstCol('lap_number'), cElap = firstCol('elapsed_time');
+    var cDist = firstCol('distance_traveled'), cLat = firstCol('latitude'), cLon = firstCol('longitude');
+    var cSpd = firstCol('speed'), cLatG = firstCol('lateral_acc'), cLonG = firstCol('longitudinal_acc');
+    var cRate = firstCol('device_update_rate');
+    if(cLat === -1 || cLon === -1) throw new Error('latitude / longitude 列が見つかりません');
+
+    var spdIsMs = (cSpd >= 0 && units[cSpd] && units[cSpd].indexOf('m/s') !== -1) || (cSpd >= 0 && (!units[cSpd] || units[cSpd].indexOf('km') === -1));
+
+    var lapMap = {}, lapOrder = [], rateSum = 0, rateCnt = 0;
+    for(var k = dataStart; k < lines.length; k++){
+      var ln = lines[k].trim(); if(!ln) continue;
+      var p = ln.split(',');
+      var lat = parseFloat(p[cLat]), lon = parseFloat(p[cLon]);
+      var tVal = parseFloat(p[cTime]);
+      if(isNaN(lat) || isNaN(lon) || isNaN(tVal)) continue;
+      var lapN = cLap >= 0 ? parseInt(p[cLap], 10) : 1; if(isNaN(lapN)) lapN = 0;
+      var spd = cSpd >= 0 ? parseFloat(p[cSpd]) : 0; if(isNaN(spd)) spd = 0;
+      var spdKmh = spdIsMs ? spd * 3.6 : spd;
+      var dist = cDist >= 0 ? parseFloat(p[cDist]) : NaN;
+      var elap = cElap >= 0 ? parseFloat(p[cElap]) : NaN;
+      var latG = cLatG >= 0 ? parseFloat(p[cLatG]) : NaN;
+      var lonG = cLonG >= 0 ? parseFloat(p[cLonG]) : NaN;
+      if(cRate >= 0){ var rv = parseFloat(p[cRate]); if(!isNaN(rv) && rv > 0){ rateSum += rv; rateCnt++; } }
+
+      if(!lapMap[lapN]){ lapMap[lapN] = []; lapOrder.push(lapN); }
+      lapMap[lapN].push({ t:tVal, elap:elap, dist:dist, lat:lat, lon:lon, spdKmh:spdKmh, latG:latG, lonG:lonG });
+    }
+
+    var gpsHz = rateCnt > 0 ? Math.round((rateSum / rateCnt) * 10) / 10 : 1;
+    var laps = [];
+    // Reference origin from first valid point of longest lap
+    var refPt = null, maxLen = 0;
+    lapOrder.forEach(function(ln){ if(lapMap[ln].length > maxLen){ maxLen = lapMap[ln].length; refPt = lapMap[ln][0]; } });
+    if(!refPt) throw new Error('有効なGPSデータがありません');
+    var lat0 = refPt.lat, lon0 = refPt.lon;
+    var mPerLat = 111132.0, mPerLon = 111320.0 * Math.cos(lat0 * D2R);
+
+    for(var li = 0; li < lapOrder.length; li++){
+      var lnum = lapOrder[li], arr = lapMap[lnum];
+      if(arr.length < 15) continue;
+      // Downsample slightly if > 1200 pts per lap to keep SVG blazing fast on mobile
+      var stride = Math.max(1, Math.floor(arr.length / 450));
+      var pts = [], t0 = arr[0].t, d0 = isNaN(arr[0].dist) ? 0 : arr[0].dist, accDist = 0;
+      for(var j = 0; j < arr.length; j += stride){
+        var rw = arr[j];
+        var x = (rw.lon - lon0) * mPerLon, y = (rw.lat - lat0) * mPerLat;
+        if(pts.length > 0) accDist += Math.hypot(x - pts[pts.length - 1].x, y - pts[pts.length - 1].y);
+        var dVal = !isNaN(rw.dist) ? (rw.dist - d0) : accDist;
+        var tRel = rw.t - t0;
+        pts.push({ t:tRel, dist:dVal, x:x, y:y, spdKmh:rw.spdKmh, rawLatG:rw.latG, rawLonG:rw.lonG, latG:0, lonG:0, bikeLean:0, cogLean:0 });
+      }
+      var totalDist = pts[pts.length - 1].dist || accDist;
+      var dur = pts[pts.length - 1].t;
+      // Fill missing latG / lonG from GPS
+      for(var m = 0; m < pts.length; m++){
+        var pP = pts[Math.max(0, m - 1)], pN = pts[Math.min(pts.length - 1, m + 1)];
+        var dt = Math.max(0.05, pN.t - pP.t);
+        if(isNaN(pts[m].rawLonG)) pts[m].rawLonG = clamp(((pN.spdKmh - pP.spdKmh) / 3.6 / dt) / G, -1.8, 1.4);
+        if(isNaN(pts[m].rawLatG)){
+          var h1 = Math.atan2(pts[m].x - pP.x, pts[m].y - pP.y);
+          var h2 = Math.atan2(pN.x - pts[m].x, pN.y - pts[m].y);
+          var dh = h2 - h1; while(dh > Math.PI) dh -= 2*Math.PI; while(dh < -Math.PI) dh += 2*Math.PI;
+          pts[m].rawLatG = clamp(-((pts[m].spdKmh / 3.6) * (dh / dt)) / G, -1.8, 1.8);
+        }
+        pts[m].norm = totalDist > 0 ? pts[m].dist / totalDist : m / Math.max(1, pts.length - 1);
+      }
+      laps.push({ id:lnum, label:'Lap ' + lnum + ' (' + Math.round(totalDist) + 'm)', duration:dur, totalDist:totalDist, pts:pts, stats:{} });
+    }
+    if(!laps.length) throw new Error('有効なラップが見つかりません');
+
+    // Auto-select best complete lap (> 1200m or longest)
+    var bestIdx = 0, bestDur = Infinity;
+    laps.forEach(function(l, idx){
+      if(l.totalDist > 1200 && l.duration < bestDur){ bestDur = l.duration; bestIdx = idx; }
+    });
+    if(bestDur === Infinity){
+      var maxD = 0;
+      laps.forEach(function(l, idx){ if(l.totalDist > maxD){ maxD = l.totalDist; bestIdx = idx; } });
+    }
+    return { name:filename, gpsHz:gpsHz, laps:laps, bestIdx:bestIdx };
+  }
+
+  // =========================================================================
+  // 4. INTERPOLATION BY NORMALIZED DISTANCE (0.0 .. 1.0)
+  // =========================================================================
+  function sampleNorm(lap, uNorm){
+    var pts = lap.pts, n = pts.length;
+    if(!n) return null;
+    if(uNorm <= pts[0].norm) return pts[0];
+    if(uNorm >= pts[n - 1].norm) return pts[n - 1];
+    var lo = 0, hi = n - 1;
+    while(hi - lo > 1){ var mid = (lo + hi) >> 1; if(pts[mid].norm <= uNorm) lo = mid; else hi = mid; }
+    var a = pts[lo], b = pts[hi], u = (b.norm - a.norm) > 1e-6 ? (uNorm - a.norm) / (b.norm - a.norm) : 0;
+    return {
+      t: lerp(a.t, b.t, u), dist: lerp(a.dist, b.dist, u), norm: uNorm,
+      x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), spdKmh: lerp(a.spdKmh, b.spdKmh, u),
+      latG: lerp(a.latG, b.latG, u), lonG: lerp(a.lonG, b.lonG, u),
+      bikeLean: lerp(a.bikeLean, b.bikeLean, u), cogLean: lerp(a.cogLean, b.cogLean, u)
+    };
+  }
+
+  // =========================================================================
+  // 5. SVG TRACK, CHARTS & 7-SECTOR TABLE
+  // =========================================================================
+  function mapPt(x, y){
+    return { x: st.mapTf.ox + x * st.mapTf.sc, y: st.mapTf.oy - y * st.mapTf.sc }; // North Up (-y)
+  }
+
+  function rebuildTrackSvg(){
+    var lapA = st.actSess.laps[st.idxA], lapB = st.refSess.laps[st.idxB] || lapA;
+    if(!lapA || !lapA.pts.length) return;
+
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    lapA.pts.forEach(function(p){
+      if(p.x < minX) minX = p.x; if(p.x > maxX) maxX = p.x;
+      if(p.y < minY) minY = p.y; if(p.y > maxY) maxY = p.y;
+    });
+    var pad = 42, spanX = Math.max(1, maxX - minX), spanY = Math.max(1, maxY - minY);
+    var sc = Math.min((600 - pad*2) / spanX, (520 - pad*2) / spanY);
+    st.mapTf = { ox: (600 - spanX * sc) * 0.5 - minX * sc, oy: (520 + spanY * sc) * 0.5 + minY * sc, sc: sc };
+
+    // Base track
+    ui.svgTrackBase.innerHTML = '';
+    var dA = lapA.pts.map(function(p, i){ var m = mapPt(p.x, p.y); return (i===0?'M':'L')+m.x.toFixed(1)+','+m.y.toFixed(1); }).join(' ');
+    ui.svgTrackBase.appendChild(svgEl('path', { d:dA, fill:'none', stroke:'#334155', 'stroke-width':'15', 'stroke-linecap':'round', 'stroke-linejoin':'round' }));
+    ui.svgTrackBase.appendChild(svgEl('path', { d:dA, fill:'none', stroke:'#1e293b', 'stroke-width':'12', 'stroke-linecap':'round', 'stroke-linejoin':'round' }));
+
+    // Ref overlay
+    ui.svgTrackRef.innerHTML = '';
+    if(lapB){
+      var dB = lapB.pts.map(function(p, i){ var m = mapPt(p.x, p.y); return (i===0?'M':'L')+m.x.toFixed(1)+','+m.y.toFixed(1); }).join(' ');
+      ui.svgTrackRef.appendChild(svgEl('path', { d:dB, fill:'none', stroke:'#22d3ee', 'stroke-width':'1.8', 'stroke-dasharray':'5,5', opacity:'0.65' }));
+    }
+
+    // Heatmap segments
+    ui.svgTrackHeat.innerHTML = '';
+    var maxSpd = Math.max(100, lapA.stats.maxSpd || 180);
+    var step = Math.max(1, Math.floor(lapA.pts.length / 220));
+    for(var i = step; i < lapA.pts.length; i += step){
+      var p0 = mapPt(lapA.pts[i - step].x, lapA.pts[i - step].y), p1 = mapPt(lapA.pts[i].x, lapA.pts[i].y);
+      var norm = st.colorMode === 'speed' ? clamp((lapA.pts[i].spdKmh - 40) / (maxSpd - 40), 0, 1) : clamp(Math.abs(lapA.pts[i].bikeLean) / 50, 0, 1);
+      ui.svgTrackHeat.appendChild(svgEl('line', { x1:p0.x.toFixed(1), y1:p0.y.toFixed(1), x2:p1.x.toFixed(1), y2:p1.y.toFixed(1), stroke:heatColor(norm), 'stroke-width':'4', 'stroke-linecap':'round' }));
+    }
+
+    // S/F marker
+    ui.svgTrackMarkers.innerHTML = '';
+    var sf = mapPt(lapA.pts[0].x, lapA.pts[0].y);
+    ui.svgTrackMarkers.appendChild(svgEl('circle', { cx:sf.x, cy:sf.y, r:'6', fill:'#ffffff', stroke:'#090d14', 'stroke-width':'2' }));
+
+    // Corner labels (when Sodegaura-sized)
+    ui.svgTrackLabels.innerHTML = '';
+    var isSode = lapA.totalDist > 2100 && lapA.totalDist < 2600 && st.actSess.name.indexOf('Demo') !== -1;
+    if(st.showLabels && isSode){
+      SODE_LABELS.forEach(function(lb){
+        var mp = mapPt(lb.x, lb.y);
+        var w = lb.t.length * 8.5 + 10;
+        var g = svgEl('g', {});
+        g.appendChild(svgEl('rect', { x:mp.x - w/2, y:mp.y - 9, width:w, height:17, rx:4, fill:'rgba(9,13,20,0.82)', stroke:'#243247', 'stroke-width':'1' }));
+        var tx = svgEl('text', { x:mp.x, y:mp.y + 3, fill:lb.c, 'font-size':'10', 'font-weight':'700', 'text-anchor':'middle' });
+        tx.textContent = lb.t; g.appendChild(tx);
+        ui.svgTrackLabels.appendChild(g);
+      });
+    }
+  }
+
+  function rebuildChartSvg(){
+    var lapA = st.actSess.laps[st.idxA], lapB = st.refSess.laps[st.idxB] || lapA;
+    if(!lapA || !lapB) return;
+    var N = 200, maxSpd = Math.max(120, (lapA.stats.maxSpd || 180), (lapB.stats.maxSpd || 180)) * 1.05;
+    var dSpdA = [], dSpdB = [], dLon = [], dLat = [], deltas = [];
+    var maxAbsD = 0.8;
+  function updatePeakCards(lapA, lapB){
+    var sA = lapA.stats, sB = lapB.stats;
+    ui.pkSpdAct.textContent = sA.maxSpd.toFixed(1);
+    ui.pkSpdRef.textContent = sB.maxSpd.toFixed(1);
+    var dSpd = sA.maxSpd - sB.maxSpd;
+    ui.pkSpdDiff.textContent = (dSpd >= 0 ? '+' : '') + dSpd.toFixed(1) + ' km/h';
+    ui.pkSpdDiff.className = 'pk-diff mono ' + (dSpd >= 0 ? 'up' : 'dn');
+
+    ui.pkAccAct.textContent = '+' + sA.maxAcc.toFixed(2) + 'G';
+    ui.pkAccRef.textContent = '+' + sB.maxAcc.toFixed(2) + 'G';
+    ui.pkBrkAct.textContent = '-' + sA.maxBrk.toFixed(2) + 'G';
+    ui.pkBrkRef.textContent = '-' + sB.maxBrk.toFixed(2) + 'G';
+    ui.pkLatAct.textContent = sA.maxLatL.toFixed(2) + '/' + sA.maxLatR.toFixed(2);
+    ui.pkLatRef.textContent = sB.maxLatL.toFixed(2) + '/' + sB.maxLatR.toFixed(2);
+
+    ui.pkLeanLAct.textContent = sA.maxL.toFixed(1) + '°';
+    ui.pkCogLAct.textContent = sA.maxCogL.toFixed(1) + '°';
+    ui.pkLeanLRef.textContent = sB.maxL.toFixed(1) + '°';
+    ui.pkCogLRef.textContent = sB.maxCogL.toFixed(1) + '°';
+    var dL = sA.maxL - sB.maxL;
+    ui.pkLeanLDiff.textContent = (dL >= 0 ? '+' : '') + dL.toFixed(1) + '°';
+    ui.pkLeanLDiff.className = 'pk-diff mono ' + (dL >= 0 ? 'up' : 'dn');
+
+    ui.pkLeanRAct.textContent = sA.maxR.toFixed(1) + '°';
+    ui.pkCogRAct.textContent = sA.maxCogR.toFixed(1) + '°';
+    ui.pkLeanRRef.textContent = sB.maxR.toFixed(1) + '°';
+    ui.pkCogRRef.textContent = sB.maxCogR.toFixed(1) + '°';
+    var dR = sA.maxR - sB.maxR;
+    ui.pkLeanRDiff.textContent = (dR >= 0 ? '+' : '') + dR.toFixed(1) + '°';
+    ui.pkLeanRDiff.className = 'pk-diff mono ' + (dR >= 0 ? 'up' : 'dn');
+  }
+
+  function rebuildSectorsAndSummary(){
+    var lapA = st.actSess.laps[st.idxA], lapB = st.refSess.laps[st.idxB] || lapA;
+    if(!lapA || !lapB) return;
+
+    updatePeakCards(lapA, lapB);
+
+    ui.sumActTime.textContent = fmtTime(lapA.duration);
+    ui.sumRefTime.textContent = fmtTime(lapB.duration);
+    ui.sumActStats.innerHTML = 'Max <strong>' + lapA.stats.maxSpd.toFixed(1) + '</strong> km/h | Brk <strong>-' + lapA.stats.maxBrk.toFixed(2) + 'G</strong> | Acc <strong>+' + lapA.stats.maxAcc.toFixed(2) + 'G</strong> | Lean R<strong>' + lapA.stats.maxR.toFixed(1) + '°</strong>/L<strong>' + lapA.stats.maxL.toFixed(1) + '°</strong>';
+    ui.sumRefStats.innerHTML = 'Max <strong>' + lapB.stats.maxSpd.toFixed(1) + '</strong> km/h | Brk <strong>-' + lapB.stats.maxBrk.toFixed(2) + 'G</strong> | Acc <strong>+' + lapB.stats.maxAcc.toFixed(2) + 'G</strong> | Lean R<strong>' + lapB.stats.maxR.toFixed(1) + '°</strong>/L<strong>' + lapB.stats.maxL.toFixed(1) + '°</strong>';
+
+    var totD = lapA.duration - lapB.duration;
+    ui.sumTotalDelta.textContent = fmtDelta(totD);
+    ui.sumTotalDelta.style.color = totD <= 0 ? 'var(--green)' : 'var(--rose)';
+
+    var totDist = lapA.totalDist;
+    var isSode = totDist >= 2100 && totDist <= 2600;
+    ui.secTitle.textContent = isSode ? '袖ヶ浦 7セクター比較表' : '5セクター均等比較表';
+    var defs = isSode ? [
+      { n:'S1 (1コーナー)', d0:0, d1:320 },
+      { n:'S2 (2コーナー)', d0:320, d1:600 },
+      { n:'S3 (3C〜4C)', d0:600, d1:1000 },
+      { n:'S4 (複合左)', d0:1000, d1:1400 },
+      { n:'S5 (左55R)', d0:1400, d1:1690 },
+      { n:'S6 (ヘアピン)', d0:1690, d1:1920 },
+      { n:'S7 (最終C〜ST)', d0:1920, d1:totDist }
+    ] : [0,1,2,3,4].map(function(i){ return { n:'Sector '+(i+1), d0:totDist*i/5, d1:totDist*(i+1)/5 }; });
+
+    var theoSum = 0, html = '';
+    defs.forEach(function(sc){
+      var u0 = clamp(sc.d0 / totDist, 0, 1), u1 = clamp(sc.d1 / totDist, 0, 1);
+      var a0 = sampleNorm(lapA, u0), a1 = sampleNorm(lapA, u1);
+      var b0 = sampleNorm(lapB, u0), b1 = sampleNorm(lapB, u1);
+      var tA = Math.max(0, a1.t - a0.t), tB = Math.max(0, b1.t - b0.t);
+      var diff = tA - tB;
+      var minA = 999, maxLeanA = 0, minB = 999, maxLeanB = 0;
+      for(var k = 0; k <= 20; k++){
+        var uk = lerp(u0, u1, k / 20);
+        var pA = sampleNorm(lapA, uk), pB = sampleNorm(lapB, uk);
+        if(pA.spdKmh < minA) minA = pA.spdKmh;
+        if(Math.abs(pA.bikeLean) > maxLeanA) maxLeanA = Math.abs(pA.bikeLean);
+        if(pB.spdKmh < minB) minB = pB.spdKmh;
+        if(Math.abs(pB.bikeLean) > maxLeanB) maxLeanB = Math.abs(pB.bikeLean);
+      }
+      var rowCls = diff <= -0.15 ? 'fast-row' : (diff >= 0.15 ? 'slow-row' : '');
+      var dCls = diff <= 0 ? 'c-fast' : 'c-slow';
+      html += '<tr class="' + rowCls + '">'
+        + '<td>' + sc.n + '</td>'
+        + '<td>' + Math.round(sc.d0) + '-' + Math.round(sc.d1) + 'm</td>'
+        + '<td>' + tA.toFixed(2) + 's</td>'
+        + '<td>' + tB.toFixed(2) + 's</td>'
+        + '<td class="' + dCls + '">' + fmtDelta(diff) + '</td>'
+        + '<td>' + minA.toFixed(1) + ' / ' + minB.toFixed(1) + '</td>'
+        + '<td>' + maxLeanA.toFixed(1) + '° / ' + maxLeanB.toFixed(1) + '°</td>'
+        + '</tr>';
+    });
+    ui.secBody.innerHTML = html;
+    ui.sumTheoBest.textContent = fmtTime(theoSum);
+  }
+
+  // =========================================================================
+  // 6. FRAME RENDERING
+  // =========================================================================
+  function renderFrame(){
+    var lapA = st.actSess.laps[st.idxA], lapB = st.refSess.laps[st.idxB] || lapA;
+    if(!lapA || !lapB) return;
+    st.normPos = clamp(st.normPos, 0, 1);
+    var sA = sampleNorm(lapA, st.normPos), sB = sampleNorm(lapB, st.normPos);
+
+    ui.hudSpd.textContent = sA.spdKmh.toFixed(1);
+    ui.hudRefSpd.textContent = sB.spdKmh.toFixed(1);
+    var spdDiff = sA.spdKmh - sB.spdKmh;
+    ui.hudSpdDiff.textContent = (spdDiff >= 0 ? '+' : '') + spdDiff.toFixed(1) + ' km/h';
+    ui.hudSpdDiff.style.color = spdDiff >= 0 ? 'var(--green)' : 'var(--rose)';
+
+    var delta = sA.t - sB.t;
+    ui.hudDelta.textContent = fmtDelta(delta);
+    ui.hudDelta.style.color = delta <= 0 ? 'var(--green)' : 'var(--rose)';
+    ui.hudDistPct.textContent = (st.normPos * 100).toFixed(1) + '%';
+
+    ui.hudLonG.textContent = (sA.lonG >= 0 ? '+' : '') + sA.lonG.toFixed(2) + 'G';
+    ui.hudLatG.textContent = (sA.latG >= 0 ? '+' : '') + sA.latG.toFixed(2) + 'G';
+    ui.hudGTotal.textContent = Math.hypot(sA.lonG, sA.latG).toFixed(2) + 'G';
+    ui.hudLeanTxt.textContent = fmtLean(sA.bikeLean);
+    ui.hudCogTxt.textContent = fmtLean(sA.cogLean);
+    ui.hudTime.textContent = fmtTime(sA.t);
+    ui.hudDist.textContent = Math.round(sA.dist) + ' m / ' + Math.round(lapA.totalDist) + ' m';
+    ui.scrubber.value = Math.round(st.normPos * 1000);
+
+    // Track Dots
+    var pA = mapPt(sA.x, sA.y), pB = mapPt(sB.x, sB.y);
+    ui.dotAct.setAttribute('cx', pA.x.toFixed(1)); ui.dotAct.setAttribute('cy', pA.y.toFixed(1));
+    ui.dotRef.setAttribute('cx', pB.x.toFixed(1)); ui.dotRef.setAttribute('cy', pB.y.toFixed(1));
+
+    // Lean Needles (+Left -> rotate CCW, -Right -> rotate CW)
+    var aCog = (-90 - clamp(sA.cogLean, -65, 65)) * D2R;
+    ui.needleCog.setAttribute('x2', (110 + Math.cos(aCog) * 82).toFixed(1));
+    ui.needleCog.setAttribute('y2', (125 + Math.sin(aCog) * 82).toFixed(1));
+    var aBike = (-90 - clamp(sA.bikeLean, -65, 65)) * D2R;
+    ui.needleBike.setAttribute('x2', (110 + Math.cos(aBike) * 78).toFixed(1));
+    ui.needleBike.setAttribute('y2', (125 + Math.sin(aBike) * 78).toFixed(1));
+
+    // G-Ball (Brake -lonG -> UP, Accel +lonG -> DOWN; Left +latG -> LEFT, Right -latG -> RIGHT)
+    var gx = 110 - clamp(sA.latG / 1.5, -1, 1) * 54;
+    var gy = 78 + clamp(sA.lonG / 1.5, -1, 1) * 54;
+    ui.gVec.setAttribute('x2', gx.toFixed(1)); ui.gVec.setAttribute('y2', gy.toFixed(1));
+    ui.gDot.setAttribute('cx', gx.toFixed(1)); ui.gDot.setAttribute('cy', gy.toFixed(1));
+    ui.gDot.setAttribute('fill', sA.lonG < -0.2 ? '#f43f5e' : '#10b981');
+
+    // Chart Cursor
+    var cx = 52 + st.normPos * 738;
+    ui.chartCursor.setAttribute('x1', cx.toFixed(1)); ui.chartCursor.setAttribute('x2', cx.toFixed(1));
+  }
+
+  function updateGpsBadge(){
+    var hz = st.actSess.gpsHz || 1;
+    ui.gpsBadge.textContent = 'GPS: ' + hz + 'Hz' + (hz < 5 ? ' (低レート注意)' : '');
+    ui.gpsBadge.classList.toggle('warn', hz < 5);
+  }
+
+  function refreshSelectors(){
+    ui.selLapA.innerHTML = ''; ui.selLapB.innerHTML = '';
+    st.actSess.laps.forEach(function(l, i){
+      var o = document.createElement('option'); o.value = i; o.textContent = l.label + ' — ' + fmtTime(l.duration);
+      ui.selLapA.appendChild(o);
+    });
+    st.refSess.laps.forEach(function(l, i){
+      var o = document.createElement('option'); o.value = i; o.textContent = l.label + ' — ' + fmtTime(l.duration);
+      ui.selLapB.appendChild(o);
+    });
+    ui.selLapA.value = st.idxA; ui.selLapB.value = st.idxB;
+  }
+
+  function rebuildAllVisuals(){
+    rebuildTrackSvg();
+    rebuildChartSvg();
+    rebuildSectorsAndSummary();
+    renderFrame();
+  }
+
+  function tick(ts){
+    if(st.playing){
+      if(st.lastTs !== null){
+        var dt = Math.min(0.1, (ts - st.lastTs) / 1000);
+        var lapA = st.actSess.laps[st.idxA];
+        if(lapA && lapA.duration > 0){
+          st.normPos += (dt * st.playSpd) / lapA.duration;
+          if(st.normPos >= 1) st.normPos = 0;
+          renderFrame();
+        }
+      }
+      st.lastTs = ts;
+      requestAnimationFrame(tick);
+    } else st.lastTs = null;
+  }
+
+  function setPlaying(flag){
+    st.playing = flag;
+    ui.btnPlay.textContent = flag ? '⏸ 停止' : '▶ 再生';
+    ui.btnPlay.classList.toggle('playing', flag);
+    if(flag){ st.lastTs = null; requestAnimationFrame(tick); }
+  }
+
+  function handleCsvFile(file, target){
+    if(!file) return;
+    var rd = new FileReader();
+    rd.onload = function(){
+      try{
+        var parsed = parseRaceChronoV3(String(rd.result || ''), file.name);
+        if(target === 'active'){
+          st.actSess = parsed; st.idxA = parsed.bestIdx;
+        } else {
+          st.refSess = parsed; st.idxB = parsed.bestIdx;
+        }
+        recomputeAll(); updateGpsBadge(); refreshSelectors(); rebuildAllVisuals();
+        ui.sessionInfo.textContent = 'Active: ' + st.actSess.name + ' vs Ref: ' + st.refSess.name;
+        toast((target==='active'?'Active':'Ref') + ' CSV読込完了 (' + parsed.laps.length + 'ラップ)');
+        setDbg('読込完了: ' + file.name, false);
+      } catch(err){
+        toast('CSVエラー: ' + err.message); setDbg('CSVエラー: ' + err.message, true);
+      }
+    };
+    rd.readAsText(file);
+  }
+
+  function bindEvents(){
+    ui.csvActive.addEventListener('change', function(e){ handleCsvFile(e.target.files[0], 'active'); e.target.value = ''; });
+    ui.csvRef.addEventListener('change', function(e){ handleCsvFile(e.target.files[0], 'ref'); e.target.value = ''; });
+    ui.btnDemo.addEventListener('click', function(){ loadDemo(); toast('袖ヶ浦 実測2枠デモを再読込しました'); });
+
+    ui.btnPhys.addEventListener('click', function(){
+      var open = ui.physPanel.classList.toggle('open');
+      ui.btnPhys.classList.toggle('btn-act', open);
+      ui.btnPhys.textContent = open ? '⚙ 車両・物理設定 ▴' : '⚙ 車両・物理設定 ▾';
+    });
+
+    var pBtns = document.querySelectorAll('.preset-btn');
+    for(var i = 0; i < pBtns.length; i++){
+      pBtns[i].addEventListener('click', function(){
+        var pr = PRESETS[this.getAttribute('data-preset')]; if(!pr) return;
+        st.phys.bikeMass = pr.bikeMass; ui.inBikeMass.value = pr.bikeMass;
+        st.phys.riderMass = pr.riderMass; ui.inRiderMass.value = pr.riderMass;
+        st.phys.bikeCog = pr.bikeCog; ui.inBikeCog.value = pr.bikeCog;
+        st.phys.riderCog = pr.riderCog; ui.inRiderCog.value = pr.riderCog;
+        st.phys.tireW = pr.tireW; ui.inTireW.value = pr.tireW;
+        st.phys.hang = pr.hang; ui.inHang.value = pr.hang;
+        for(var j = 0; j < pBtns.length; j++) pBtns[j].classList.remove('btn-act');
+        this.classList.add('btn-act');
+        updatePhysReadout(); recomputeAll(); rebuildAllVisuals();
+        toast('プリセット適用: ' + pr.name);
+      });
+    }
+
+    function onPhys(){
+      st.phys.bikeMass = parseFloat(ui.inBikeMass.value) || 206;
+      st.phys.riderMass = parseFloat(ui.inRiderMass.value) || 75;
+      st.phys.bikeCog = parseFloat(ui.inBikeCog.value) || 0.54;
+      st.phys.riderCog = parseFloat(ui.inRiderCog.value) || 0.95;
+      st.phys.tireW = parseFloat(ui.inTireW.value) || 190;
+      st.phys.hang = parseFloat(ui.inHang.value) || 0;
+      updatePhysReadout(); recomputeAll(); rebuildAllVisuals();
+    }
+    [ui.inBikeMass, ui.inRiderMass, ui.inBikeCog, ui.inRiderCog, ui.inTireW, ui.inHang].forEach(function(el){
+      el.addEventListener('input', onPhys); el.addEventListener('change', onPhys);
+    });
+
+    ui.selSmooth.addEventListener('change', function(){ st.smoothSec = parseFloat(ui.selSmooth.value) || 0; recomputeAll(); rebuildAllVisuals(); });
+    ui.selLapA.addEventListener('change', function(){ st.idxA = parseInt(ui.selLapA.value, 10) || 0; rebuildAllVisuals(); });
+    ui.selLapB.addEventListener('change', function(){ st.idxB = parseInt(ui.selLapB.value, 10) || 0; rebuildAllVisuals(); });
+
+    ui.chkLabels.addEventListener('change', function(){ st.showLabels = ui.chkLabels.checked; rebuildTrackSvg(); });
+    ui.btnColSpd.addEventListener('click', function(){
+      st.colorMode = 'speed'; ui.btnColSpd.classList.add('btn-act'); ui.btnColLean.classList.remove('btn-act');
+      ui.heatText.textContent = '青:低速 → 緑:中速 → 赤:高速'; rebuildTrackSvg();
+    });
+    ui.btnColLean.addEventListener('click', function(){
+      st.colorMode = 'lean'; ui.btnColLean.classList.add('btn-act'); ui.btnColSpd.classList.remove('btn-act');
+      ui.heatText.textContent = '青:直立 → 緑 → 赤:深バンク'; rebuildTrackSvg();
+    });
+
+    ui.btnPlay.addEventListener('click', function(){ setPlaying(!st.playing); });
+    ui.btnBack.addEventListener('click', function(){ st.normPos = Math.max(0, st.normPos - 0.02); renderFrame(); });
+    ui.btnFwd.addEventListener('click', function(){ st.normPos = Math.min(1, st.normPos + 0.02); renderFrame(); });
+    ui.scrubber.addEventListener('input', function(){ st.normPos = parseInt(ui.scrubber.value, 10) / 1000; renderFrame(); });
+
+    var sBtns = document.querySelectorAll('.spd-btn');
+    for(var k = 0; k < sBtns.length; k++){
+      sBtns[k].addEventListener('click', function(){
+        st.playSpd = parseFloat(this.getAttribute('data-spd')) || 1;
+        for(var j = 0; j < sBtns.length; j++) sBtns[j].classList.remove('btn-act');
+        this.classList.add('btn-act');
+      });
+    }
+
+    var drag = false;
+    function scrubChart(clientX){
+      var rect = ui.chartSvg.getBoundingClientRect();
+      var xSvg = ((clientX - rect.left) / Math.max(1, rect.width)) * 800;
+      st.normPos = clamp((xSvg - 52) / 738, 0, 1);
+      renderFrame();
+    }
+    ui.chartSvg.addEventListener('mousedown', function(e){ drag = true; scrubChart(e.clientX); });
+    window.addEventListener('mousemove', function(e){ if(drag) scrubChart(e.clientX); });
+    window.addEventListener('mouseup', function(){ drag = false; });
+    ui.chartSvg.addEventListener('touchstart', function(e){ if(e.touches.length){ drag = true; scrubChart(e.touches[0].clientX); } }, { passive:true });
+    ui.chartSvg.addEventListener('touchmove', function(e){ if(drag && e.touches.length) scrubChart(e.touches[0].clientX); }, { passive:true });
+    window.addEventListener('touchend', function(){ drag = false; });
+  }
+
+  function init(){
+    var w = $('js-warn'); if(w) w.style.display = 'none';
+    var ids = ['toast','debug-bar','dbg-msg','status-badge','gps-badge','session-info','mapSub','csvActive','csvRef','btnDemo','btnPhys','physPanel','selSmooth','outMass','outHcg','inBikeMass','inRiderMass','inBikeCog','inRiderCog','inTireW','inHang','pkSpdAct','pkSpdRef','pkSpdDiff','pkAccAct','pkAccRef','pkBrkAct','pkBrkRef','pkLatAct','pkLatRef','pkLeanLAct','pkCogLAct','pkLeanLRef','pkCogLRef','pkLeanLDiff','pkLeanRAct','pkCogRAct','pkLeanRRef','pkCogRRef','pkLeanRDiff','selLapA','selLapB','sumActTime','sumRefTime','sumActStats','sumRefStats','sumTotalDelta','sumTheoBest','chkLabels','btnColSpd','btnColLean','heatText','svgTrackBase','svgTrackRef','svgTrackHeat','svgTrackMarkers','svgTrackLabels','dotAct','dotRef','hudSpd','hudRefSpd','hudSpdDiff','hudDelta','hudDistPct','hudLonG','hudLatG','hudGTotal','hudLeanTxt','hudCogTxt','needleCog','needleBike','gVec','gDot','hudTime','hudDist','scrubber','btnPlay','btnBack','btnFwd','chartSvg','pathSpdAct','pathSpdRef','pathDeltaFast','pathDeltaSlow','pathDeltaLine','pathLonG','pathLatG','chartCursor','secTitle','secBody'];
+    ids.forEach(function(id){ ui[id.replace(/-([a-z])/g, function(_,c){return c.toUpperCase();})] = $(id); });
+    ui.dbgBar = $('debug-bar'); ui.dbgMsg = $('dbg-msg'); ui.gpsBadge = $('gps-badge');
+
+    updatePhysReadout();
+    bindEvents();
+    loadDemo();
+    ui.statusBadge.textContent = 'READY';
+  }
+
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>
