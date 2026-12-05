@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>LAP REPLAY STUDIO V3.3 — MotoGP Telemetry HUD</title>
+  <title>LAP REPLAY STUDIO V3.4 — MotoGP Telemetry HUD</title>
   <style>
     :root {
       --bg: #080c14;
@@ -438,7 +438,7 @@
     <div class="brand-row">
       <div class="brand-left">
         <span class="badge-gp">MOTOGP HUD</span>
-        <div class="title">LAP REPLAY STUDIO <span>V3.3</span></div>
+        <div class="title">LAP REPLAY STUDIO <span>V3.4</span></div>
       </div>
       <div id="syncBadge" class="lap-pill">DIST SYNC</div>
     </div>
@@ -596,7 +596,7 @@
       </div>
       <div class="form-row">
         <label for="numSmooth">スムージング時定数 (秒)</label>
-        <input id="numSmooth" type="number" min="0.05" max="1.50" step="0.05" value="0.45" />
+        <input id="numSmooth" type="number" min="0.05" max="1.00" step="0.05" value="0.20" />
       </div>
       <div class="form-row">
         <label for="numMaxEdge">タイヤ端 最大バンク角 (deg)</label>
@@ -605,6 +605,10 @@
       <div class="form-row">
         <label for="numTireWidth">リアタイヤ幅 (mm)</label>
         <input id="numTireWidth" type="number" min="140" max="210" step="10" value="190" />
+      </div>
+      <div class="form-row">
+        <label for="numComHeight">車体＋ライダー重心高 (mm)</label>
+        <input id="numComHeight" type="number" min="450" max="800" step="10" value="620" />
       </div>
 
       <div class="hint">
@@ -627,9 +631,10 @@
     compare: true,
     syncMode: 'distance', // 'distance' | 'time'
     interpMode: 'spline', // 'spline' | 'linear'
-    smoothSec: 0.45,
+    smoothSec: 0.20,
     maxEdgeDeg: 56,
     tireWidthMm: 190,
+    comHeightMm: 620,
 
     // Raw parsed multi-lap containers
     rawA: null,
@@ -708,7 +713,8 @@
     selInterp: document.getElementById('selInterp'),
     numSmooth: document.getElementById('numSmooth'),
     numMaxEdge: document.getElementById('numMaxEdge'),
-    numTireWidth: document.getElementById('numTireWidth')
+    numTireWidth: document.getElementById('numTireWidth'),
+    numComHeight: document.getElementById('numComHeight')
   };
 
   // =========================================================
@@ -1078,7 +1084,7 @@
     const hasLeanCol = pts.filter(p => isFinite(p.leanRaw) && Math.abs(p.leanRaw) > 0.5).length > pts.length * 0.1;
     const hasLongGCol = pts.filter(p => isFinite(p.longGRaw) && Math.abs(p.longGRaw) > 0.05).length > pts.length * 0.1;
 
-    // 1. Extract unique GPS keyframes (avoid duplicate-row plateaus & polygonal kinks)
+    // 1. Extract unique GPS keyframes (avoid duplicate-row plateaus)
     const kfIdx = [0];
     for (let i = 1; i < pts.length; i++) {
       const prev = pts[kfIdx[kfIdx.length - 1]];
@@ -1093,88 +1099,130 @@
     }
 
     const K = kfIdx.length;
+    if (K < 4) return pts;
+
     const kfTimes = kfIdx.map(i => pts[i].time);
-    const kfX = kfIdx.map(i => pts[i].x);
-    const kfY = kfIdx.map(i => pts[i].y);
-    const kfSpd = kfIdx.map(i => pts[i].speed);
-    const kfLeanRaw = new Array(K).fill(0);
-    const kfLongGRaw = new Array(K).fill(0);
+    const kfDist  = kfIdx.map(i => pts[i].dist);
+    let kfX       = kfIdx.map(i => pts[i].x);
+    let kfY       = kfIdx.map(i => pts[i].y);
+    const kfSpd   = kfIdx.map(i => pts[i].speed);
+    const kfLeanC = kfIdx.map(i => pts[i].leanRaw);
+    const kfLonGC = kfIdx.map(i => pts[i].longGRaw);
 
-    // 2. Compute signed Menger (3-point circumcircle) curvature on unique GPS keyframes
-    //    Minimum time spacing >= 0.35s handles 1Hz phone GPS and 10-25Hz external GPS cleanly
-    const minChordSec = 0.35;
-    for (let k = 0; k < K; k++) {
-      const row = pts[kfIdx[k]];
-      let k0 = k;
-      while (k0 > 0 && (kfTimes[k] - kfTimes[k0]) < minChordSec) k0--;
-      let k2 = k;
-      while (k2 < K - 1 && (kfTimes[k2] - kfTimes[k]) < minChordSec) k2++;
+    // 2. For high-rate GPS (>2Hz), lightly pre-smooth (x, y) to kill quantization jitter while preserving apex radius
+    const avgDt = (kfTimes[K - 1] - kfTimes[0]) / Math.max(1, K - 1);
+    if (avgDt < 0.45) {
+      const xySig = Math.max(0.15, state.smoothSec * 0.9);
+      kfX = gaussianSmoothByTime(kfTimes, kfX, xySig);
+      kfY = gaussianSmoothByTime(kfTimes, kfY, xySig);
+    }
 
-      if (hasLeanCol && isFinite(row.leanRaw)) {
-        kfLeanRaw[k] = row.leanRaw;
-      } else if (k0 < k && k < k2) {
-        const dx1 = kfX[k] - kfX[k0], dy1 = kfY[k] - kfY[k0];
-        const dx2 = kfX[k2] - kfX[k], dy2 = kfY[k2] - kfY[k];
-        const dx3 = kfX[k2] - kfX[k0], dy3 = kfY[k2] - kfY[k0];
+    // 3. Resample keyframes via Catmull-Rom spline onto a uniform 20Hz (0.05s) curve
+    //    This reconstructs smooth corner arcs even from 1Hz phone GPS without chord-cutting
+    const dense = [];
+    for (let k = 0; k < K - 1; k++) {
+      const k0 = Math.max(0, k - 1);
+      const k1 = k;
+      const k2 = k + 1;
+      const k3 = Math.min(K - 1, k + 2);
+      const dtSeg = kfTimes[k2] - kfTimes[k1];
+      const sub = Math.max(1, Math.round(dtSeg / 0.05));
+      for (let s = 0; s < sub; s++) {
+        const u = s / sub;
+        dense.push({
+          time: kfTimes[k1] + dtSeg * u,
+          dist: kfDist[k1] + (kfDist[k2] - kfDist[k1]) * u,
+          x: catmullRom(kfX[k0], kfX[k1], kfX[k2], kfX[k3], u),
+          y: catmullRom(kfY[k0], kfY[k1], kfY[k2], kfY[k3], u),
+          speed: Math.max(0, catmullRom(kfSpd[k0], kfSpd[k1], kfSpd[k2], kfSpd[k3], u)),
+          leanRaw: hasLeanCol ? (kfLeanC[k1] + (kfLeanC[k2] - kfLeanC[k1]) * u) : NaN,
+          longGRaw: hasLongGCol ? (kfLonGC[k1] + (kfLonGC[k2] - kfLonGC[k1]) * u) : NaN,
+          lean: 0,
+          longG: 0
+        });
+      }
+    }
+    dense.push({
+      time: kfTimes[K - 1],
+      dist: kfDist[K - 1],
+      x: kfX[K - 1],
+      y: kfY[K - 1],
+      speed: kfSpd[K - 1],
+      leanRaw: kfLeanC[K - 1],
+      longGRaw: kfLonGC[K - 1],
+      lean: 0,
+      longG: 0
+    });
+
+    // 4. Compute 3-point Menger curvature on the smooth 20Hz spline (+/- 0.15s)
+    //    and apply motorcycle tire-crown contact patch shift correction
+    const M = dense.length;
+    const dTimes = dense.map(p => p.time);
+    const leanRaw = new Array(M).fill(0);
+    const longGRaw = new Array(M).fill(0);
+    const span = 3; // 3 * 0.05s = +/- 0.15s
+    const rt = state.tireWidthMm * 0.5;
+    const hCom = Math.max(rt + 150, state.comHeightMm);
+    const tireFactor = rt / (hCom - rt);
+
+    for (let i = 0; i < M; i++) {
+      if (hasLeanCol && isFinite(dense[i].leanRaw)) {
+        leanRaw[i] = dense[i].leanRaw;
+      } else if (i >= span && i < M - span) {
+        const p0 = dense[i - span];
+        const p1 = dense[i];
+        const p2 = dense[i + span];
+        const dx1 = p1.x - p0.x, dy1 = p1.y - p0.y;
+        const dx2 = p2.x - p1.x, dy2 = p2.y - p1.y;
+        const dx3 = p2.x - p0.x, dy3 = p2.y - p0.y;
         const d1 = Math.hypot(dx1, dy1);
         const d2 = Math.hypot(dx2, dy2);
         const d3 = Math.hypot(dx3, dy3);
-        if (d1 > 0.3 && d2 > 0.3 && d3 > 0.3) {
-          // Signed curvature: CCW (left turn) > 0, CW (right turn) < 0
+        if (d1 > 0.2 && d2 > 0.2 && d3 > 0.2) {
           const cross = dx1 * dy2 - dy1 * dx2;
           const kappa = (2.0 * cross) / (d1 * d2 * d3);
-          const vMs = kfSpd[k] / 3.6;
+          const vMs = p1.speed / 3.6;
           const latAccel = vMs * vMs * kappa;
-          // Convention: Right turn = positive (+), Left turn = negative (-)
-          kfLeanRaw[k] = clamp(-Math.atan2(latAccel, G_ACCEL) * RAD2DEG, -63, 63);
+          // Thin-wheel CoM angle (Right turn = positive, Left turn = negative)
+          const phiCom = -Math.atan2(latAccel, G_ACCEL);
+          // Geometric tire-width correction: phi_eff = phi_com + asin((r_t / (h - r_t)) * sin(phi_com))
+          const sinShift = clamp(tireFactor * Math.sin(phiCom), -0.95, 0.95);
+          const phiEff = phiCom + Math.asin(sinShift);
+          leanRaw[i] = clamp(phiEff * RAD2DEG, -63, 63);
         }
       }
 
-      if (hasLongGCol && isFinite(row.longGRaw)) {
-        kfLongGRaw[k] = row.longGRaw;
-      } else if (k2 > k0) {
-        const dt = kfTimes[k2] - kfTimes[k0];
+      if (hasLongGCol && isFinite(dense[i].longGRaw)) {
+        longGRaw[i] = dense[i].longGRaw;
+      } else if (i >= span && i < M - span) {
+        const dt = dense[i + span].time - dense[i - span].time;
         if (dt > 0.05) {
-          const dv = (kfSpd[k2] - kfSpd[k0]) / 3.6;
-          kfLongGRaw[k] = clamp((dv / dt) / G_ACCEL, -1.6, 1.2);
+          const dv = (dense[i + span].speed - dense[i - span].speed) / 3.6;
+          longGRaw[i] = clamp((dv / dt) / G_ACCEL, -1.6, 1.2);
         }
       }
     }
-    if (K >= 3) {
-      kfLeanRaw[0] = kfLeanRaw[1];
-      kfLeanRaw[K - 1] = kfLeanRaw[K - 2];
+
+    // Fill edges
+    for (let i = 0; i < Math.min(span, M); i++) {
+      leanRaw[i] = leanRaw[Math.min(span, M - 1)];
+      longGRaw[i] = longGRaw[Math.min(span, M - 1)];
+    }
+    for (let i = Math.max(0, M - span); i < M; i++) {
+      leanRaw[i] = leanRaw[Math.max(0, M - span - 1)];
+      longGRaw[i] = longGRaw[Math.max(0, M - span - 1)];
     }
 
-    // 3. Time-based zero-phase Gaussian smoothing (completely eliminates discrete steps & jitter)
-    const sigma = state.smoothSec;
-    const kfLeanSmooth = gaussianSmoothByTime(kfTimes, kfLeanRaw, sigma);
-    const kfLongGSmooth = gaussianSmoothByTime(kfTimes, kfLongGRaw, Math.max(0.25, sigma * 0.8));
+    // 5. Light zero-phase Gaussian smoothing (preserves apex peaks while removing residual noise)
+    const leanSmooth = gaussianSmoothByTime(dTimes, leanRaw, state.smoothSec);
+    const longGSmooth = gaussianSmoothByTime(dTimes, longGRaw, Math.max(0.18, state.smoothSec));
 
-    // 4. Catmull-Rom spline interpolation from keyframes to every row (smooth position, speed, lean, G)
-    if (K >= 4) {
-      for (let k = 0; k < K - 1; k++) {
-        const iStart = kfIdx[k];
-        const iEnd = kfIdx[k + 1];
-        const tStart = kfTimes[k];
-        const tSpan = Math.max(1e-6, kfTimes[k + 1] - tStart);
-        const kPrev = Math.max(0, k - 1);
-        const kNext2 = Math.min(K - 1, k + 2);
-        for (let i = iStart; i <= iEnd; i++) {
-          const u = clamp((pts[i].time - tStart) / tSpan, 0, 1);
-          pts[i].x = catmullRom(kfX[kPrev], kfX[k], kfX[k + 1], kfX[kNext2], u);
-          pts[i].y = catmullRom(kfY[kPrev], kfY[k], kfY[k + 1], kfY[kNext2], u);
-          pts[i].lean = clamp(catmullRom(kfLeanSmooth[kPrev], kfLeanSmooth[k], kfLeanSmooth[k + 1], kfLeanSmooth[kNext2], u), -63, 63);
-          pts[i].longG = clamp(catmullRom(kfLongGSmooth[kPrev], kfLongGSmooth[k], kfLongGSmooth[k + 1], kfLongGSmooth[kNext2], u), -1.6, 1.2);
-        }
-      }
-    } else {
-      for (let i = 0; i < pts.length; i++) {
-        pts[i].lean = kfLeanSmooth[0] || 0;
-        pts[i].longG = kfLongGSmooth[0] || 0;
-      }
+    for (let i = 0; i < M; i++) {
+      dense[i].lean = leanSmooth[i];
+      dense[i].longG = longGSmooth[i];
     }
 
-    return pts;
+    return dense;
   }
 
   // =========================================================
@@ -1987,7 +2035,7 @@
     state.interpMode = el.selInterp.value;
   });
   el.numSmooth.addEventListener('change', () => {
-    state.smoothSec = clamp(parseFloat(el.numSmooth.value) || 0.45, 0.05, 1.5);
+    state.smoothSec = clamp(parseFloat(el.numSmooth.value) || 0.20, 0.05, 1.0);
     rebuildActiveLaps();
   });
   el.numMaxEdge.addEventListener('change', () => {
@@ -1997,6 +2045,11 @@
   el.numTireWidth.addEventListener('change', () => {
     state.tireWidthMm = clamp(parseInt(el.numTireWidth.value, 10) || 190, 140, 210);
     el.tireSpecMeta.textContent = `${state.tireWidthMm} • EDGE ${state.maxEdgeDeg}°`;
+    rebuildActiveLaps();
+  });
+  el.numComHeight.addEventListener('change', () => {
+    state.comHeightMm = clamp(parseInt(el.numComHeight.value, 10) || 620, 450, 800);
+    rebuildActiveLaps();
   });
 
   // File Drop & Input Handlers
