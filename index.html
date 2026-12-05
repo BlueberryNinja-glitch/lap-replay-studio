@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-title" content="Lap Replay">
 <meta name="theme-color" content="#090d14">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090d14'/%3E%3Cpath d='M14 44 C18 18, 46 18, 50 44' fill='none' stroke='%2322d3ee' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M22 46 C26 28, 38 28, 42 46' fill='none' stroke='%23f59e0b' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='25' r='4' fill='%2310b981'/%3E%3C/svg%3E">
-<title>LAP REPLAY STUDIO v2.1</title>
+<title>LAP REPLAY STUDIO v2.2</title>
 <style>
 :root {
   --bg: #090d14;
@@ -44,7 +44,7 @@ html, body {
   word-break: break-all;
 }
 .wrap {
-  max-width: 1100px; margin: 0 auto;
+  max-width: 1120px; margin: 0 auto;
   padding: calc(10px + env(safe-area-inset-top)) 10px calc(56px + env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: 10px;
 }
@@ -84,7 +84,7 @@ html, body {
 .btn.amber { background: rgba(245,158,11,0.18); border-color: var(--amber); color: #fde68a; }
 .btn.cyan { background: rgba(34,211,238,0.16); border-color: var(--cyan); color: #cffafe; }
 .btn.green { background: rgba(16,185,129,0.18); border-color: var(--green); color: #a7f3d0; }
-.btn.sm { padding: 5px 9px; font-size: 11px; min-height: 30px; }
+.btn.sm { padding: 4px 9px; font-size: 11px; min-height: 28px; }
 .btn.active-btn { background: var(--cyan); color: #090d14; border-color: var(--cyan); }
 select.ctrl {
   background: var(--inset); color: var(--txt); border: 1px solid var(--bdr2);
@@ -178,16 +178,16 @@ input[type="file"] { display: none; }
   display: grid; grid-template-columns: 1fr; gap: 10px;
 }
 @media (min-width: 820px) {
-  .main-grid { grid-template-columns: 360px 1fr; align-items: start; }
+  .main-grid { grid-template-columns: 420px 1fr; align-items: start; }
 }
 .sec-title {
-  display: flex; justify-content: space-between; align-items: center;
+  display: flex; justify-content: space-between; align-items: center; gap: 6px;
   font-size: 12px; font-weight: 800; margin-bottom: 8px;
   border-left: 3px solid var(--green); padding-left: 8px;
 }
 .map-wrap {
   background: var(--inset); border: 1px solid var(--bdr);
-  border-radius: 10px; position: relative; width: 100%; aspect-ratio: 4 / 3;
+  border-radius: 10px; position: relative; width: 100%; aspect-ratio: 4 / 3.2;
   overflow: hidden;
 }
 .map-wrap svg { width: 100%; height: 100%; display: block; }
@@ -214,6 +214,34 @@ input[type="file"] { display: none; }
 input[type="range"] {
   flex: 1; accent-color: var(--amber); height: 24px; cursor: pointer;
 }
+
+/* Corner Table */
+.corner-table-wrap {
+  margin-top: 10px; background: var(--inset); border: 1px solid var(--bdr);
+  border-radius: 10px; overflow-x: auto;
+}
+.corner-table {
+  width: 100%; border-collapse: collapse; font-size: 11px;
+}
+.corner-table th {
+  text-align: left; padding: 6px 8px; color: var(--muted);
+  border-bottom: 1px solid var(--bdr); font-weight: 700; white-space: nowrap;
+}
+.corner-table td {
+  padding: 6px 8px; border-bottom: 1px solid rgba(36,50,71,0.5);
+  white-space: nowrap;
+}
+.corner-table tr:last-child td { border-bottom: none; }
+.corner-table tbody tr { cursor: pointer; }
+.corner-table tbody tr:hover, .corner-table tbody tr:active {
+  background: rgba(34,211,238,0.1);
+}
+.c-pill {
+  display: inline-block; padding: 1px 6px; border-radius: 5px;
+  font-weight: 800; font-size: 10px;
+}
+.c-pill.dir-r { background: rgba(168,85,247,0.22); color: #e9d5ff; border: 1px solid rgba(168,85,247,0.55); }
+.c-pill.dir-l { background: rgba(34,211,238,0.2); color: #cffafe; border: 1px solid rgba(34,211,238,0.55); }
 
 /* Charts */
 .chart-stack { display: flex; flex-direction: column; gap: 8px; }
@@ -256,8 +284,8 @@ input[type="range"] {
     <div class="hdr">
       <div class="title-box">
         <div>
-          <div class="title-main">LAP REPLAY STUDIO v2.1</div>
-          <div class="sub" id="sub-title">RaceChrono CSV 2セッション比較・オフライン解析</div>
+          <div class="title-main">LAP REPLAY STUDIO v2.2</div>
+          <div class="sub" id="sub-title">RaceChrono CSV 2セッション比較・コーナー注釈対応</div>
         </div>
       </div>
       <div class="badges">
@@ -299,9 +327,13 @@ input[type="range"] {
           <label>最小有効ラップ秒数 (s)</label>
           <input type="number" id="cfg-min-lap" value="25" step="5" min="5" max="180">
         </div>
+        <div class="set-item">
+          <label>コーナー検出 最小バンク角 (°)</label>
+          <input type="number" id="cfg-corner-lean" value="18" step="2" min="8" max="35">
+        </div>
       </div>
       <div class="sub" style="margin-top:6px;">
-        ※ 横Gの左右符号はGPSの旋回方向から自動補正します。CoG角 = atan(|LatG|)、Bike角 = CoG角 × 係数 + 補正 で推定します。
+        ※ 横Gの左右符号はGPS旋回方向から自動補正します。コーナー検出はボトム車速と最大バンク角から自動抽出します。
       </div>
     </div>
   </div>
@@ -373,14 +405,17 @@ input[type="range"] {
 
   <!-- Main Workspace: Map + Charts -->
   <div class="main-grid">
-    <!-- Left: Course Map & Replay -->
+    <!-- Left: Course Map & Replay + Corner List -->
     <div class="card">
       <div class="sec-title">
-        <span>コース軌跡 &amp; リプレイ</span>
-        <span class="mono" id="cur-dist" style="color:var(--muted);">0 m</span>
+        <span>コース軌跡 &amp; コーナー注釈</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="btn sm active-btn" id="btn-toggle-ann">注釈 ON</button>
+          <span class="mono" id="cur-dist" style="color:var(--muted);">0 m</span>
+        </div>
       </div>
       <div class="map-wrap">
-        <svg id="svg-map" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid meet"></svg>
+        <svg id="svg-map" viewBox="0 0 460 368" preserveAspectRatio="xMidYMid meet"></svg>
       </div>
 
       <div class="hud-overlay mono">
@@ -415,6 +450,25 @@ input[type="range"] {
           </div>
         </div>
       </div>
+
+      <!-- Auto-detected Corners Table -->
+      <div class="corner-table-wrap">
+        <table class="corner-table mono">
+          <thead>
+            <tr>
+              <th>コーナー</th>
+              <th>ボトム車速</th>
+              <th>Ref差</th>
+              <th>最大バンク</th>
+              <th>距離</th>
+            </tr>
+          </thead>
+          <tbody id="corner-tbody">
+            <tr><td colspan="5" style="color:var(--muted);text-align:center;">コーナー解析中...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="sub" style="margin-top:5px;">※ コース上の注釈または表の行をタップすると、そのコーナーへジャンプします。</div>
     </div>
 
     <!-- Right: Telemetry Charts -->
@@ -466,7 +520,7 @@ input[type="range"] {
 
 <div class="statusbar mono">
   <span id="status-msg">初期化中...</span>
-  <span>v2.1 DUAL-SESSION</span>
+  <span>v2.2 CORNER-ANNOT</span>
 </div>
 
 <script>
@@ -495,6 +549,8 @@ input[type="range"] {
     leanK: 1.06,
     leanOff: 0.0,
     minLapSec: 25,
+    minCornerLean: 18,
+    showAnnotations: true,
     cursorFrac: 0,
     playing: false,
     playSpeed: 1,
@@ -563,7 +619,6 @@ input[type="range"] {
     return res;
   }
 
-  // Linearly fill NaN gaps in a time-series array (important for RaceChrono v3 async rows)
   function fillNaNLinear(arr, tArr) {
     var n = arr.length;
     var firstValid = -1;
@@ -718,7 +773,6 @@ input[type="range"] {
       lapMap[row.lap].push(row);
     }
 
-    // Estimate effective GPS update rate from rows with valid lat
     var prevGpsT = NaN, gpsDtSum = 0, gpsDtCnt = 0;
     for (var i4 = 0; i4 < Math.min(rawRows.length, 600); i4++) {
       if (isFinite(rawRows[i4].lat)) {
@@ -732,7 +786,6 @@ input[type="range"] {
     var gpsHz = gpsDtCnt > 0 ? Math.round(1 / (gpsDtSum / gpsDtCnt)) : 10;
     if (gpsHz < 1) gpsHz = 1;
 
-    // Estimate overall row sample rate
     var dtSum = 0, dtCnt = 0;
     for (var i5 = 1; i5 < Math.min(rawRows.length, 400); i5++) {
       var dt = rawRows[i5].t - rawRows[i5 - 1].t;
@@ -822,7 +875,6 @@ input[type="range"] {
       }
     }
 
-    // Compute GPS-derived lateral G (positive = right turn / clockwise)
     var gpsLatG = new Array(n);
     var head = new Array(n);
     for (var h = 0; h < n; h++) {
@@ -864,7 +916,6 @@ input[type="range"] {
     if (!hasLatG) {
       latG = gpsLatG;
     } else if (hasGPS) {
-      // Auto-align sign of CSV lateral_acc with GPS turn direction (+Right, -Left)
       var dot = 0;
       for (var c = 0; c < n; c++) {
         if (Math.abs(gpsLatG[c]) > 0.15) dot += latG[c] * gpsLatG[c];
@@ -981,14 +1032,113 @@ input[type="range"] {
     };
   }
 
-  // Realistic synthetic demo (~2.4km clockwise circuit, ~1:28 lap, ~44 deg max lean)
+  // Detect corners automatically from synchronized grid data (lean-angle segments + bottom speed)
+  function detectCorners(gd) {
+    var G = gd.G;
+    var minLean = state.minCornerLean;
+    var leanSm = smoothArray(gd.actPts.map(function(p) { return p.bikeLean; }), 5);
+    var spdSm = smoothArray(gd.actPts.map(function(p) { return p.spd; }), 3);
+
+    // 1. Find contiguous corner segments where |lean| >= minLean with consistent direction
+    var segs = [];
+    var cur = null;
+    for (var i = 0; i < G; i++) {
+      var ln = leanSm[i];
+      var absLn = Math.abs(ln);
+      var dir = ln >= 0 ? 1 : -1;
+      if (absLn >= minLean) {
+        if (!cur || cur.dir !== dir) {
+          if (cur) segs.push(cur);
+          cur = { start: i, end: i, dir: dir };
+        } else {
+          cur.end = i;
+        }
+      } else {
+        if (cur) { segs.push(cur); cur = null; }
+      }
+    }
+    if (cur) segs.push(cur);
+
+    // 2. Merge adjacent segments of same direction separated by tiny gap (< 45m)
+    var merged = [];
+    for (var s = 0; s < segs.length; s++) {
+      var seg = segs[s];
+      var segDist = gd.dists[seg.end] - gd.dists[seg.start];
+      if (segDist < 15) continue;
+      if (merged.length > 0) {
+        var prev = merged[merged.length - 1];
+        var gapDist = gd.dists[seg.start] - gd.dists[prev.end];
+        if (prev.dir === seg.dir && gapDist < 45) {
+          prev.end = seg.end;
+          continue;
+        }
+      }
+      merged.push({ start: seg.start, end: seg.end, dir: seg.dir });
+    }
+
+    // 3. Extract bottom speed & peak lean for each corner (plus Ref comparison)
+    var corners = [];
+    var padIdx = Math.max(2, Math.round(G * 0.015)); // ~35m search margin around lean zone for exact bottom speed
+    for (var c = 0; c < merged.length; c++) {
+      var m = merged[c];
+      var sIdx = Math.max(0, m.start - padIdx);
+      var eIdx = Math.min(G - 1, m.end + padIdx);
+
+      // Peak lean inside core segment
+      var peakLean = 0, peakLeanIdx = m.start;
+      for (var j = m.start; j <= m.end; j++) {
+        var al = Math.abs(gd.actPts[j].bikeLean);
+        if (al > peakLean) { peakLean = al; peakLeanIdx = j; }
+      }
+      if (peakLean < minLean + 2) continue;
+
+      // Bottom speed inside expanded window
+      var minSpd = Infinity, botIdx = peakLeanIdx;
+      for (var k = sIdx; k <= eIdx; k++) {
+        if (spdSm[k] < minSpd) { minSpd = spdSm[k]; botIdx = k; }
+      }
+      var exactBotSpd = gd.actPts[botIdx].spd;
+
+      // Ref metrics in same window
+      var refBotSpd = NaN, refPeakLean = NaN;
+      if (gd.ref) {
+        var rMinS = Infinity, rMaxL = 0;
+        for (var r = sIdx; r <= eIdx; r++) {
+          var rp = gd.refPts[r];
+          if (!rp) continue;
+          if (rp.spd < rMinS) rMinS = rp.spd;
+          var rl = Math.abs(rp.bikeLean);
+          if (rl > rMaxL) rMaxL = rl;
+        }
+        refBotSpd = rMinS;
+        refPeakLean = rMaxL;
+      }
+
+      corners.push({
+        num: corners.length + 1,
+        dir: m.dir > 0 ? 'R' : 'L',
+        botIdx: botIdx,
+        peakLeanIdx: peakLeanIdx,
+        frac: botIdx / (G - 1),
+        dist: gd.dists[botIdx],
+        botSpd: exactBotSpd,
+        peakLean: peakLean,
+        refBotSpd: refBotSpd,
+        refPeakLean: refPeakLean,
+        lat: gd.actPts[botIdx].lat,
+        lon: gd.actPts[botIdx].lon
+      });
+    }
+    return corners;
+  }
+
   function buildDemoSessions() {
     var hz = 10;
     var N = 880;
     function trackXY(u) {
       var a = u * Math.PI * 2;
-      var x = 420 * Math.cos(a) + 95 * Math.cos(2 * a - 0.4);
-      var y = 250 * Math.sin(a) + 65 * Math.sin(2 * a + 0.3);
+      var x = 420 * Math.cos(a) + 95 * Math.cos(2 * a - 0.4) - 45 * Math.sin(3 * a);
+      var y = 250 * Math.sin(a) + 65 * Math.sin(2 * a + 0.3) + 35 * Math.cos(4 * a);
       return { x: x, y: y };
     }
 
@@ -1130,12 +1280,55 @@ input[type="range"] {
 
     state.gridData = {
       G: G, maxD: maxD, dists: dists,
-      act: act, ref: ref, actPts: actPts, refPts: refPts, deltas: deltas
+      act: act, ref: ref, actPts: actPts, refPts: refPts, deltas: deltas,
+      corners: []
     };
+    state.gridData.corners = detectCorners(state.gridData);
 
     drawMap();
+    renderCornerTable();
     drawAllCharts();
     updateCursorUI();
+  }
+
+  function renderCornerTable() {
+    var gd = state.gridData;
+    var tbody = $('corner-tbody');
+    if (!gd || !gd.corners || gd.corners.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;">コーナーが検出されませんでした（設定の最小バンク角を下げてください）</td></tr>';
+      return;
+    }
+    var html = '';
+    for (var i = 0; i < gd.corners.length; i++) {
+      var c = gd.corners[i];
+      var cls = c.dir === 'R' ? 'dir-r' : 'dir-l';
+      var diffHtml = '<span style="color:var(--muted)">--</span>';
+      if (isFinite(c.refBotSpd)) {
+        var ds = c.botSpd - c.refBotSpd;
+        var dCls = ds >= 0 ? 'diff-pos' : 'diff-neg';
+        diffHtml = '<span class="' + dCls + '">' + (ds >= 0 ? '+' : '') + ds.toFixed(1) + '</span>';
+      }
+      html += '<tr data-frac="' + c.frac.toFixed(5) + '">' +
+        '<td><span class="c-pill ' + cls + '">C' + c.num + ' ' + c.dir + '</span></td>' +
+        '<td><strong>' + c.botSpd.toFixed(1) + '</strong> km/h</td>' +
+        '<td>' + diffHtml + '</td>' +
+        '<td>' + c.dir + ' ' + c.peakLean.toFixed(1) + '°</td>' +
+        '<td style="color:var(--muted)">' + Math.round(c.dist) + 'm</td>' +
+        '</tr>';
+    }
+    tbody.innerHTML = html;
+
+    var rows = tbody.querySelectorAll('tr');
+    for (var r = 0; r < rows.length; r++) {
+      rows[r].addEventListener('click', function(e) {
+        var f = parseFloat(e.currentTarget.getAttribute('data-frac'));
+        if (isFinite(f)) {
+          setPlaying(false);
+          state.cursorFrac = clamp(f, 0, 1);
+          updateCursorUI();
+        }
+      });
+    }
   }
 
   function drawMap() {
@@ -1157,7 +1350,7 @@ input[type="range"] {
     }
 
     if (!validGPS || (maxLat - minLat < 1e-6 && maxLon - minLon < 1e-6)) {
-      svg.innerHTML = '<text x="200" y="150" fill="#94a3b8" text-anchor="middle" font-size="13">GPS座標データがありません</text>';
+      svg.innerHTML = '<text x="230" y="184" fill="#94a3b8" text-anchor="middle" font-size="13">GPS座標データがありません</text>';
       gd.mapProj = null;
       return;
     }
@@ -1166,8 +1359,9 @@ input[type="range"] {
     var cosLat = Math.cos(midLat * Math.PI / 180);
     var spanX = Math.max((maxLon - minLon) * cosLat, 1e-5);
     var spanY = Math.max(maxLat - minLat, 1e-5);
-    var pad = 26, W = 400, H = 300;
-    var scale = Math.min((W - pad * 2) / spanX, (H - pad * 2) / spanY);
+    // Generous padding around track so corner annotation boxes fit cleanly outside
+    var padX = 68, padY = 52, W = 460, H = 368;
+    var scale = Math.min((W - padX * 2) / spanX, (H - padY * 2) / spanY);
     var offX = (W - spanX * scale) / 2;
     var offY = (H - spanY * scale) / 2;
 
@@ -1189,28 +1383,106 @@ input[type="range"] {
           rPts.push(pr.x.toFixed(1) + ',' + pr.y.toFixed(1));
         }
       }
-      html += '<polyline points="' + rPts.join(' ') + '" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-opacity="0.5" stroke-linejoin="round" stroke-linecap="round"/>';
+      html += '<polyline points="' + rPts.join(' ') + '" fill="none" stroke="#22d3ee" stroke-width="2.4" stroke-opacity="0.45" stroke-linejoin="round" stroke-linecap="round"/>';
     }
 
     var aPts = [];
+    var cxSum = 0, cySum = 0, cCnt = 0;
     for (var a = 0; a < gd.G; a++) {
       var ap = gd.actPts[a];
       if (isFinite(ap.lat) && isFinite(ap.lon)) {
         var pa = proj(ap.lat, ap.lon);
         aPts.push(pa.x.toFixed(1) + ',' + pa.y.toFixed(1));
+        cxSum += pa.x; cySum += pa.y; cCnt++;
       }
     }
+    var trackCx = cCnt > 0 ? cxSum / cCnt : W / 2;
+    var trackCy = cCnt > 0 ? cySum / cCnt : H / 2;
+
     html += '<polyline points="' + aPts.join(' ') + '" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>';
 
+    // Start/Finish marker
     var s0 = proj(gd.actPts[0].lat, gd.actPts[0].lon);
     html += '<circle cx="' + s0.x.toFixed(1) + '" cy="' + s0.y.toFixed(1) + '" r="5" fill="#10b981" stroke="#090d14" stroke-width="1.5"/>';
 
+    // Corner annotations with automatic outward offset & overlap avoidance
+    if (state.showAnnotations && gd.corners && gd.corners.length > 0) {
+      var boxW = 64, boxH = 26;
+      var labels = [];
+      for (var ci = 0; ci < gd.corners.length; ci++) {
+        var c = gd.corners[ci];
+        if (!isFinite(c.lat) || !isFinite(c.lon)) continue;
+        var pt = proj(c.lat, c.lon);
+        // Push outward from track centroid
+        var vx = pt.x - trackCx;
+        var vy = pt.y - trackCy;
+        var vLen = Math.sqrt(vx * vx + vy * vy) || 1;
+        var push = 32;
+        var lx = clamp(pt.x + (vx / vLen) * push, boxW / 2 + 4, W - boxW / 2 - 4);
+        var ly = clamp(pt.y + (vy / vLen) * push, boxH / 2 + 4, H - boxH / 2 - 4);
+        labels.push({ c: c, ax: pt.x, ay: pt.y, x: lx, y: ly });
+      }
+
+      // Simple iterative box collision resolution
+      for (var iter = 0; iter < 18; iter++) {
+        for (var i1 = 0; i1 < labels.length; i1++) {
+          for (var i2 = i1 + 1; i2 < labels.length; i2++) {
+            var a1 = labels[i1], a2 = labels[i2];
+            var dx = a2.x - a1.x;
+            var dy = a2.y - a1.y;
+            var overlapX = (boxW + 4) - Math.abs(dx);
+            var overlapY = (boxH + 4) - Math.abs(dy);
+            if (overlapX > 0 && overlapY > 0) {
+              if (overlapX < overlapY) {
+                var sx = (dx >= 0 ? 1 : -1) * (overlapX / 2 + 0.5);
+                a1.x = clamp(a1.x - sx, boxW / 2 + 4, W - boxW / 2 - 4);
+                a2.x = clamp(a2.x + sx, boxW / 2 + 4, W - boxW / 2 - 4);
+              } else {
+                var sy = (dy >= 0 ? 1 : -1) * (overlapY / 2 + 0.5);
+                a1.y = clamp(a1.y - sy, boxH / 2 + 4, H - boxH / 2 - 4);
+                a2.y = clamp(a2.y + sy, boxH / 2 + 4, H - boxH / 2 - 4);
+              }
+            }
+          }
+        }
+      }
+
+      for (var li = 0; li < labels.length; li++) {
+        var lb = labels[li];
+        var cc = lb.c;
+        var col = cc.dir === 'R' ? '#c084fc' : '#22d3ee';
+        var bx = lb.x - boxW / 2;
+        var by = lb.y - boxH / 2;
+        html += '<g class="corner-ann" data-frac="' + cc.frac.toFixed(5) + '" style="cursor:pointer;">';
+        html += '<line x1="' + lb.ax.toFixed(1) + '" y1="' + lb.ay.toFixed(1) + '" x2="' + lb.x.toFixed(1) + '" y2="' + lb.y.toFixed(1) + '" stroke="' + col + '" stroke-width="1" stroke-opacity="0.7" stroke-dasharray="2,2"/>';
+        html += '<circle cx="' + lb.ax.toFixed(1) + '" cy="' + lb.ay.toFixed(1) + '" r="3.5" fill="' + col + '" stroke="#090d14" stroke-width="1.2"/>';
+        html += '<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + boxW + '" height="' + boxH + '" rx="5" fill="#0b111c" fill-opacity="0.92" stroke="' + col + '" stroke-width="1"/>';
+        html += '<text x="' + lb.x.toFixed(1) + '" y="' + (by + 10.5).toFixed(1) + '" fill="#f8fafc" font-size="8.5" font-weight="700" text-anchor="middle" font-family="monospace">C' + cc.num + ' ' + Math.round(cc.botSpd) + 'km/h</text>';
+        html += '<text x="' + lb.x.toFixed(1) + '" y="' + (by + 21.5).toFixed(1) + '" fill="' + col + '" font-size="8.5" font-weight="700" text-anchor="middle" font-family="monospace">' + cc.dir + ' ' + cc.peakLean.toFixed(1) + '°</text>';
+        html += '</g>';
+      }
+    }
+
+    // Dynamic replay markers on top
     if (gd.ref) {
       html += '<circle id="mk-ref" cx="0" cy="0" r="5" fill="#22d3ee" stroke="#090d14" stroke-width="1.5"/>';
     }
     html += '<circle id="mk-act" cx="0" cy="0" r="6" fill="#f59e0b" stroke="#ffffff" stroke-width="2"/>';
 
     svg.innerHTML = html;
+
+    // Click handler for corner annotations on SVG
+    var anns = svg.querySelectorAll('.corner-ann');
+    for (var ai = 0; ai < anns.length; ai++) {
+      anns[ai].addEventListener('click', function(e) {
+        var f = parseFloat(e.currentTarget.getAttribute('data-frac'));
+        if (isFinite(f)) {
+          setPlaying(false);
+          state.cursorFrac = clamp(f, 0, 1);
+          updateCursorUI();
+        }
+      });
+    }
   }
 
   function renderChart(svgId, height, actVals, refVals, opts) {
@@ -1387,7 +1659,6 @@ input[type="range"] {
     reader.onload = function(ev) {
       try {
         var sess = parseCSVText(ev.target.result, file.name);
-        // Clear demo data completely when first real CSV is loaded
         if (state.isDemo) {
           state.isDemo = false;
           state.actSession = sess;
@@ -1409,7 +1680,7 @@ input[type="range"] {
           ' / Ref: ' + (state.refSession ? state.refSession.name : '-');
         state.cursorFrac = 0;
         recomputeAndRender();
-        setStatus('読込完了: ' + file.name + ' (' + sess.laps.length + ' Laps)');
+        setStatus('読込完了: ' + file.name + ' (' + sess.laps.length + ' Laps / ' + state.gridData.corners.length + ' Corners)');
       } catch (err) {
         var eb = $('err-banner');
         eb.style.display = 'block';
@@ -1473,6 +1744,16 @@ input[type="range"] {
     setStatus('サンプルデモ表示中（CSV読込で実データへ自動切替）');
   });
 
+  $('btn-toggle-ann').addEventListener('click', function() {
+    state.showAnnotations = !state.showAnnotations;
+    var btn = $('btn-toggle-ann');
+    btn.textContent = state.showAnnotations ? '注釈 ON' : '注釈 OFF';
+    if (state.showAnnotations) btn.classList.add('active-btn');
+    else btn.classList.remove('active-btn');
+    drawMap();
+    updateCursorUI();
+  });
+
   $('btn-settings').addEventListener('click', function() {
     $('settings-panel').classList.toggle('open');
   });
@@ -1490,6 +1771,10 @@ input[type="range"] {
   });
   $('cfg-min-lap').addEventListener('change', function(e) {
     state.minLapSec = parseFloat(e.target.value) || 25;
+  });
+  $('cfg-corner-lean').addEventListener('change', function(e) {
+    state.minCornerLean = parseFloat(e.target.value) || 18;
+    recomputeAndRender();
   });
   $('sel-act-lap').addEventListener('change', function(e) {
     state.actLapIdx = parseInt(e.target.value, 10) || 0;
