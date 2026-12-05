@@ -1,805 +1,679 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>LAP REPLAY STUDIO V3.4 — MotoGP Telemetry HUD</title>
-  <style>
-    :root {
-      --bg: #080c14;
-      --panel: #0f1624;
-      --panel-2: #151f33;
-      --border: #23314d;
-      --text: #e8eefc;
-      --muted: #8a9bb8;
-      --cyan: #00e5ff;
-      --purple: #c084fc;
-      --red: #ff2e5b;
-      --green: #00e676;
-      --amber: #ffb300;
-    }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lap Replay">
+<meta name="theme-color" content="#090d14">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23090d14'/%3E%3Cpath d='M14 44 C18 18, 46 18, 50 44' fill='none' stroke='%2322d3ee' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M22 46 C26 28, 38 28, 42 46' fill='none' stroke='%23f59e0b' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='25' r='4' fill='%2310b981'/%3E%3C/svg%3E">
+<title>LAP REPLAY STUDIO v2.3 — MotoGP HUD</title>
+<style>
+:root {
+  --bg: #090d14;
+  --card: #111827;
+  --inset: #0b111c;
+  --bdr: #243247;
+  --bdr2: #364a66;
+  --txt: #f8fafc;
+  --muted: #94a3b8;
+  --cyan: #22d3ee;
+  --amber: #f59e0b;
+  --green: #10b981;
+  --red: #f43f5e;
+  --purple: #a855f7;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body {
+  margin: 0; padding: 0; width: 100%; min-height: 100%;
+  background: var(--bg); color: var(--txt);
+  font-family: var(--sans); font-size: 13px; line-height: 1.45;
+  overscroll-behavior-y: none;
+}
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+#js-warn {
+  background: #b91c1c; color: #fff; padding: 10px 14px;
+  text-align: center; font-weight: 700; font-size: 12px;
+}
+#err-banner {
+  display: none; background: #7f1d1d; color: #fecaca;
+  padding: 8px 12px; font-size: 11px; border-bottom: 1px solid #ef4444;
+  word-break: break-all;
+}
+.wrap {
+  max-width: 1140px; margin: 0 auto;
+  padding: calc(10px + env(safe-area-inset-top)) 10px calc(56px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: 10px;
+}
+.card {
+  background: var(--card); border: 1px solid var(--bdr);
+  border-radius: 12px; padding: 12px;
+}
+.hdr {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; flex-wrap: wrap;
+}
+.title-box {
+  display: flex; align-items: center; gap: 8px;
+  border-left: 3px solid var(--cyan); padding-left: 9px;
+}
+.title-main { font-size: 15px; font-weight: 800; letter-spacing: 0.4px; }
+.badge-gp {
+  background: linear-gradient(135deg, #f43f5e, #be123c);
+  color: #fff; font-weight: 800; font-size: 10px; letter-spacing: 0.06em;
+  padding: 2px 6px; border-radius: 4px; margin-left: 6px; vertical-align: middle;
+}
+.sub { font-size: 11px; color: var(--muted); margin-top: 2px; word-break: break-all; }
+.badges { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.badge {
+  font-size: 10px; font-weight: 700; padding: 2px 8px;
+  border-radius: 999px; border: 1px solid var(--bdr2);
+  background: var(--inset); color: var(--muted);
+}
+.badge.ok { color: var(--green); border-color: rgba(16,185,129,0.5); background: rgba(16,185,129,0.1); }
+.badge.amber { color: var(--amber); border-color: rgba(245,158,11,0.5); background: rgba(245,158,11,0.1); }
 
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body {
-      margin: 0;
-      padding: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", sans-serif;
-      overflow-x: hidden;
-    }
+.btn-row {
+  display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;
+}
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px 12px; border-radius: 8px; font-size: 12px; font-weight: 700;
+  border: 1px solid var(--bdr2); background: var(--inset); color: var(--txt);
+  cursor: pointer; user-select: none; min-height: 36px;
+}
+.btn:active { transform: scale(0.98); opacity: 0.9; }
+.btn.amber { background: rgba(245,158,11,0.18); border-color: var(--amber); color: #fde68a; }
+.btn.cyan { background: rgba(34,211,238,0.16); border-color: var(--cyan); color: #cffafe; }
+.btn.green { background: rgba(16,185,129,0.18); border-color: var(--green); color: #a7f3d0; }
+.btn.sm { padding: 4px 9px; font-size: 11px; min-height: 28px; }
+.btn.active-btn { background: var(--cyan); color: #090d14; border-color: var(--cyan); }
+select.ctrl {
+  background: var(--inset); color: var(--txt); border: 1px solid var(--bdr2);
+  border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600;
+  min-height: 36px;
+}
+input[type="file"] { display: none; }
 
-    /* Header */
-    .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 20;
-      background: rgba(8, 12, 20, 0.92);
-      backdrop-filter: blur(10px);
-      border-bottom: 1px solid var(--border);
-      padding: 10px 14px;
-    }
-    .brand-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .brand-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .badge-gp {
-      background: linear-gradient(135deg, #ff1744, #d50032);
-      color: #fff;
-      font-weight: 800;
-      font-size: 11px;
-      letter-spacing: 0.08em;
-      padding: 4px 8px;
-      border-radius: 5px;
-    }
-    .title {
-      font-weight: 800;
-      font-size: 15px;
-      letter-spacing: 0.05em;
-    }
-    .title span { color: var(--cyan); }
-    .action-row {
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .btn {
-      flex: 1;
-      min-width: 96px;
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 7px 10px;
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      transition: all 0.15s ease;
-    }
-    .btn:active { transform: scale(0.97); }
-    .btn.active {
-      border-color: var(--cyan);
-      background: rgba(0, 229, 255, 0.14);
-      color: var(--cyan);
-      box-shadow: 0 0 12px rgba(0, 229, 255, 0.18);
-    }
-    .btn.purple.active {
-      border-color: var(--purple);
-      background: rgba(192, 132, 252, 0.16);
-      color: var(--purple);
-    }
+/* Settings Panel */
+.settings-panel {
+  display: none; margin-top: 10px; padding: 10px;
+  background: var(--inset); border: 1px solid var(--bdr); border-radius: 8px;
+}
+.settings-panel.open { display: block; }
+.set-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 8px;
+}
+.set-item label {
+  display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px;
+}
+.set-item input {
+  width: 100%; background: var(--card); color: var(--txt);
+  border: 1px solid var(--bdr2); border-radius: 6px; padding: 6px 8px;
+  font-size: 12px; font-family: var(--mono);
+}
 
-    /* Main Grid */
-    .container {
-      max-width: 1180px;
-      margin: 0 auto;
-      padding: 12px 12px 132px;
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 12px;
-    }
-    @media (min-width: 900px) {
-      .container {
-        grid-template-columns: 1.15fr 1fr;
-      }
-      .span-2 { grid-column: span 2; }
-    }
+/* KPI Grid */
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+}
+@media (min-width: 720px) {
+  .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+}
+.kpi {
+  background: var(--inset); border: 1px solid var(--bdr);
+  border-radius: 10px; padding: 10px; position: relative; overflow: hidden;
+}
+.kpi::before {
+  content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  background: var(--bdr2);
+}
+.kpi.k-spd::before { background: linear-gradient(90deg, var(--amber), var(--cyan)); }
+.kpi.k-g::before { background: linear-gradient(90deg, var(--green), var(--red)); }
+.kpi.k-l::before { background: linear-gradient(90deg, var(--cyan), #3b82f6); }
+.kpi.k-r::before { background: linear-gradient(90deg, var(--purple), var(--red)); }
 
-    .card {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 12px;
-      position: relative;
-      overflow: hidden;
-    }
-    .card-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 8px;
-      font-size: 11px;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      color: var(--muted);
-      text-transform: uppercase;
-    }
-    .card-header .dot {
-      display: inline-block;
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      margin-right: 6px;
-      background: var(--amber);
-    }
-    .card-header .meta {
-      color: var(--text);
-      font-variant-numeric: tabular-nums;
-    }
-    .lap-pill {
-      display: inline-block;
-      font-size: 10px;
-      padding: 2px 6px;
-      border-radius: 4px;
-      margin-left: 6px;
-      background: rgba(0, 229, 255, 0.14);
-      color: var(--cyan);
-      border: 1px solid rgba(0, 229, 255, 0.35);
-    }
-    .lap-pill.b {
-      background: rgba(192, 132, 252, 0.14);
-      color: var(--purple);
-      border-color: rgba(192, 132, 252, 0.35);
-    }
+.kpi-top {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 4px;
+  font-size: 11px; color: var(--muted); font-weight: 700;
+}
+.kpi-val {
+  font-size: 21px; font-weight: 800; margin-top: 4px; letter-spacing: -0.5px;
+}
+.kpi-unit { font-size: 11px; color: var(--muted); font-weight: 600; margin-left: 3px; }
+.kpi-sub { font-size: 11px; color: var(--muted); margin-top: 3px; }
+.diff-pos { color: var(--green); }
+.diff-neg { color: var(--red); }
+.g-table { width: 100%; margin-top: 4px; font-size: 11px; border-collapse: collapse; }
+.g-table td { padding: 1px 0; }
+.g-table td:last-child { text-align: right; font-weight: 700; }
 
-    canvas.viz {
-      width: 100%;
-      display: block;
-      border-radius: 10px;
-      background: radial-gradient(circle at 50% 35%, #131d31 0%, #090e18 100%);
-    }
+/* Session Selectors */
+.sess-grid {
+  display: grid; grid-template-columns: 1fr; gap: 8px;
+}
+@media (min-width: 720px) {
+  .sess-grid { grid-template-columns: 1fr 1fr; }
+}
+.sess-box {
+  background: var(--inset); border: 1px solid var(--bdr);
+  border-radius: 10px; padding: 10px;
+}
+.sess-box.act { border-left: 3px solid var(--amber); }
+.sess-box.ref { border-left: 3px solid var(--cyan); }
+.sess-hdr {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 6px; font-size: 12px; font-weight: 700;
+}
+.sess-box select {
+  width: 100%; background: var(--card); color: var(--txt);
+  border: 1px solid var(--bdr2); border-radius: 7px; padding: 7px 8px;
+  font-size: 12px; font-family: var(--mono);
+}
+.sess-meta {
+  font-size: 11px; color: var(--muted); margin-top: 6px;
+}
 
-    /* Telemetry Readouts */
-    .metrics-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .metrics-grid.two { grid-template-columns: repeat(2, 1fr); }
-    .metric-box {
-      background: var(--panel-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 10px;
-    }
-    .metric-label {
-      font-size: 10px;
-      font-weight: 700;
-      color: var(--muted);
-      letter-spacing: 0.06em;
-      text-transform: uppercase;
-      margin-bottom: 3px;
-    }
-    .metric-val {
-      font-size: 17px;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: 0.02em;
-    }
-    .metric-sub {
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 2px;
-      font-variant-numeric: tabular-nums;
-    }
-    .c-cyan { color: var(--cyan); }
-    .c-purple { color: var(--purple); }
-    .c-red { color: var(--red); }
-    .c-green { color: var(--green); }
-    .c-amber { color: var(--amber); }
+/* MotoGP HUD & Tire Visualizer Grid */
+.gp-grid {
+  display: grid; grid-template-columns: 1fr; gap: 10px;
+}
+@media (min-width: 760px) {
+  .gp-grid { grid-template-columns: 1.15fr 1fr; }
+}
+canvas.viz {
+  width: 100%; display: block; border-radius: 10px;
+  border: 1px solid var(--bdr);
+  background: radial-gradient(circle at 50% 35%, #131e33 0%, #090e18 100%);
+}
+.mini-metrics {
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 8px;
+}
+.mini-metrics.three { grid-template-columns: repeat(3, 1fr); }
+.mini-box {
+  background: var(--inset); border: 1px solid var(--bdr);
+  border-radius: 8px; padding: 6px 8px;
+}
+.mini-lbl { font-size: 10px; color: var(--muted); font-weight: 700; letter-spacing: 0.04em; }
+.mini-val { font-size: 14px; font-weight: 800; margin-top: 2px; }
+.mini-sub { font-size: 10px; color: var(--muted); margin-top: 1px; }
 
-    /* Bottom Transport Bar */
-    .transport {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      z-index: 30;
-      background: rgba(10, 15, 26, 0.96);
-      backdrop-filter: blur(12px);
-      border-top: 1px solid var(--border);
-      padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
-    }
-    .transport-inner {
-      max-width: 1180px;
-      margin: 0 auto;
-    }
-    .scrubber-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 8px;
-    }
-    .time-txt {
-      font-size: 13px;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      min-width: 60px;
-    }
-    .time-txt.cur { color: var(--cyan); }
-    .time-txt.tot { color: var(--muted); text-align: right; }
-    .delta-badge {
-      font-size: 12px;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      padding: 3px 8px;
-      border-radius: 6px;
-      min-width: 68px;
-      text-align: center;
-      background: rgba(255, 255, 255, 0.07);
-      border: 1px solid var(--border);
-    }
-    .delta-badge.faster {
-      color: var(--green);
-      background: rgba(0, 230, 118, 0.14);
-      border-color: rgba(0, 230, 118, 0.4);
-    }
-    .delta-badge.slower {
-      color: var(--red);
-      background: rgba(255, 46, 91, 0.14);
-      border-color: rgba(255, 46, 91, 0.4);
-    }
-    input[type="range"].scrubber {
-      flex: 1;
-      accent-color: var(--cyan);
-      height: 6px;
-      cursor: pointer;
-    }
+/* Map & Replay */
+.main-grid {
+  display: grid; grid-template-columns: 1fr; gap: 10px;
+}
+@media (min-width: 820px) {
+  .main-grid { grid-template-columns: 420px 1fr; align-items: start; }
+}
+.sec-title {
+  display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  font-size: 12px; font-weight: 800; margin-bottom: 8px;
+  border-left: 3px solid var(--green); padding-left: 8px;
+}
+.sec-title.gp { border-left-color: var(--red); }
+.sec-title.tire { border-left-color: var(--amber); }
 
-    .controls-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-    .play-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .btn-play {
-      background: linear-gradient(135deg, #00e5ff, #0091ea);
-      color: #04101c;
-      border: none;
-      border-radius: 8px;
-      padding: 8px 18px;
-      font-size: 13px;
-      font-weight: 900;
-      letter-spacing: 0.05em;
-      cursor: pointer;
-    }
-    .btn-icon {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 8px 11px;
-      font-size: 13px;
-      cursor: pointer;
-    }
-    .speed-group {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .speed-btn {
-      background: var(--panel-2);
-      color: var(--muted);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 5px 8px;
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .speed-btn.active {
-      color: var(--cyan);
-      border-color: var(--cyan);
-      background: rgba(0, 229, 255, 0.15);
-    }
-    .fps-txt {
-      font-size: 11px;
-      color: var(--muted);
-      font-variant-numeric: tabular-nums;
-      min-width: 46px;
-      text-align: right;
-    }
+.map-wrap {
+  background: var(--inset); border: 1px solid var(--bdr);
+  border-radius: 10px; position: relative; width: 100%; aspect-ratio: 4 / 3.2;
+  overflow: hidden;
+}
+.map-wrap svg { width: 100%; height: 100%; display: block; }
+.hud-overlay {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  margin-top: 8px;
+}
+.hud-cell {
+  background: var(--inset); border: 1px solid var(--bdr);
+  border-radius: 8px; padding: 6px 8px; text-align: center;
+}
+.hud-lbl { font-size: 10px; color: var(--muted); }
+.hud-num { font-size: 14px; font-weight: 800; margin-top: 1px; }
 
-    /* Modal */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 50;
-      background: rgba(3, 6, 12, 0.78);
-      backdrop-filter: blur(6px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 14px;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      width: 100%;
-      max-width: 560px;
-      max-height: 90vh;
-      overflow-y: auto;
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 16px;
-    }
-    .modal-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--border);
-    }
-    .modal-title { font-size: 15px; font-weight: 800; }
-    .close-btn {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 5px 10px;
-      cursor: pointer;
-      font-weight: 700;
-    }
-    .section-title {
-      font-size: 11px;
-      font-weight: 800;
-      color: var(--cyan);
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      margin: 14px 0 8px;
-    }
-    .drop-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-    }
-    @media (max-width: 520px) {
-      .drop-grid { grid-template-columns: 1fr; }
-    }
-    .dropzone {
-      border: 1.5px dashed var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      background: var(--panel-2);
-      text-align: center;
-      cursor: pointer;
-      transition: border-color 0.15s;
-    }
-    .dropzone:hover, .dropzone.dragover { border-color: var(--cyan); }
-    .dropzone.b:hover, .dropzone.b.dragover { border-color: var(--purple); }
-    .dropzone input { display: none; }
-    .drop-title { font-size: 12px; font-weight: 800; margin-bottom: 4px; }
-    .drop-info { font-size: 11px; color: var(--muted); word-break: break-all; }
+.replay-bar {
+  display: flex; flex-direction: column; gap: 8px; margin-top: 10px;
+  background: var(--inset); border: 1px solid var(--bdr);
+  border-radius: 10px; padding: 10px;
+}
+.replay-btns {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+}
+.slider-wrap { display: flex; align-items: center; gap: 8px; }
+input[type="range"] {
+  flex: 1; accent-color: var(--amber); height: 24px; cursor: pointer;
+}
 
-    .form-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
-      font-size: 12px;
-    }
-    .form-row label { color: var(--muted); font-weight: 600; }
-    .form-row select, .form-row input[type="number"] {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 6px 8px;
-      font-size: 12px;
-      font-weight: 700;
-      min-width: 170px;
-    }
-    .hint {
-      font-size: 11px;
-      color: var(--muted);
-      line-height: 1.5;
-      background: rgba(0, 229, 255, 0.06);
-      border: 1px solid rgba(0, 229, 255, 0.2);
-      border-radius: 8px;
-      padding: 8px 10px;
-      margin-top: 8px;
-    }
-  </style>
+/* Corner Table */
+.corner-table-wrap {
+  margin-top: 10px; background: var(--inset); border: 1px solid var(--bdr);
+  border-radius: 10px; overflow-x: auto;
+}
+.corner-table {
+  width: 100%; border-collapse: collapse; font-size: 11px;
+}
+.corner-table th {
+  text-align: left; padding: 6px 8px; color: var(--muted);
+  border-bottom: 1px solid var(--bdr); font-weight: 700; white-space: nowrap;
+}
+.corner-table td {
+  padding: 6px 8px; border-bottom: 1px solid rgba(36,50,71,0.5);
+  white-space: nowrap;
+}
+.corner-table tr:last-child td { border-bottom: none; }
+.corner-table tbody tr { cursor: pointer; }
+.corner-table tbody tr:hover, .corner-table tbody tr:active {
+  background: rgba(34,211,238,0.1);
+}
+.c-pill {
+  display: inline-block; padding: 1px 6px; border-radius: 5px;
+  font-weight: 800; font-size: 10px;
+}
+.c-pill.dir-r { background: rgba(168,85,247,0.22); color: #e9d5ff; border: 1px solid rgba(168,85,247,0.55); }
+.c-pill.dir-l { background: rgba(34,211,238,0.2); color: #cffafe; border: 1px solid rgba(34,211,238,0.55); }
+
+/* Charts */
+.chart-stack { display: flex; flex-direction: column; gap: 8px; }
+.chart-box {
+  background: var(--inset); border: 1px solid var(--bdr);
+  border-radius: 10px; padding: 8px 8px 4px;
+}
+.chart-hdr {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 11px; color: var(--muted); font-weight: 700; margin-bottom: 4px;
+}
+.chart-svg {
+  width: 100%; height: 118px; display: block; touch-action: none; cursor: crosshair;
+}
+.chart-svg.sm-h { height: 92px; }
+.legend { display: flex; gap: 10px; font-size: 10px; align-items: center; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; }
+
+/* Status bar */
+.statusbar {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: rgba(9, 13, 20, 0.94); border-top: 1px solid var(--bdr);
+  padding: 7px 12px calc(7px + env(safe-area-inset-bottom));
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  font-size: 11px; color: var(--muted); backdrop-filter: blur(8px);
+  z-index: 50;
+}
+#status-msg {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1;
+}
+</style>
 </head>
 <body>
-  <!-- Header -->
-  <header class="topbar">
-    <div class="brand-row">
-      <div class="brand-left">
-        <span class="badge-gp">MOTOGP HUD</span>
-        <div class="title">LAP REPLAY STUDIO <span>V3.4</span></div>
-      </div>
-      <div id="syncBadge" class="lap-pill">DIST SYNC</div>
-    </div>
-    <div class="action-row">
-      <button id="btnCompare" class="btn active">⚡ Compare A/B</button>
-      <button id="btnResetPeaks" class="btn">↺ Reset Peaks</button>
-      <button id="btnSettings" class="btn">⚙ CSV &amp; Physics</button>
-    </div>
-  </header>
+<div id="js-warn">⚠️ JavaScriptが無効です。Safari / Chrome で開いてください（アプリの簡易プレビューでは動作しません）</div>
+<div id="err-banner"></div>
 
-  <!-- Main Workspace -->
-  <main class="container">
-    <!-- 1. MotoGP Lean Angle HUD -->
-    <section class="card">
-      <div class="card-header">
-        <div><span class="dot" style="background:var(--cyan)"></span>MOTOGP LEAN &amp; TELEMETRY</div>
-        <div class="meta" id="hudSessionMeta">DEMO A vs B</div>
-      </div>
-      <canvas id="leanCanvas" class="viz" height="250"></canvas>
-      <div class="metrics-grid">
-        <div class="metric-box">
-          <div class="metric-label">LEAN ANGLE (A)</div>
-          <div class="metric-val c-cyan" id="valLeanA">0.0°</div>
-          <div class="metric-sub" id="valPeakA">MAX L 0° / R 0°</div>
-        </div>
-        <div class="metric-box">
-          <div class="metric-label">SPEED (KM/H)</div>
-          <div class="metric-val" id="valSpeedA">0</div>
-          <div class="metric-sub" id="valSpeedB">B: -- km/h</div>
-        </div>
-        <div class="metric-box">
-          <div class="metric-label">LONGITUDINAL G</div>
-          <div class="metric-val" id="valLongG">0.00 G</div>
-          <div class="metric-sub" id="valGState">NEUTRAL</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 2. Real-time Tire Contact Patch & Tread Usage -->
-    <section class="card">
-      <div class="card-header">
-        <div><span class="dot" style="background:var(--red)"></span>REAR TIRE CONTACT &amp; TREAD</div>
-        <div class="meta" id="tireSpecMeta">190/55 • EDGE 56°</div>
-      </div>
-      <canvas id="tireCanvas" class="viz" height="210"></canvas>
-      <div class="metrics-grid two">
-        <div class="metric-box">
-          <div class="metric-label">EDGE MARGIN (UNUSED)</div>
-          <div class="metric-val" id="valEdgeMargin">L --mm / R --mm</div>
-          <div class="metric-sub" id="valTreadPct">USED TREAD: 0%</div>
-        </div>
-        <div class="metric-box">
-          <div class="metric-label">EST. REAR LOAD / PATCH</div>
-          <div class="metric-val" id="valRearLoad">50%</div>
-          <div class="metric-sub" id="valLoadState">NEUTRAL</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3. 2D GPS Track Map -->
-    <section class="card">
-      <div class="card-header">
+<div class="wrap">
+  <!-- Header Card -->
+  <div class="card">
+    <div class="hdr">
+      <div class="title-box">
         <div>
-          <span class="dot" style="background:var(--amber)"></span>2D GPS TRACK MAP
-          <span id="lapBadgeA" class="lap-pill">A: BEST</span>
-          <span id="lapBadgeB" class="lap-pill b">B: BEST</span>
+          <div class="title-main">LAP REPLAY STUDIO v2.3 <span class="badge-gp">MOTOGP HUD</span></div>
+          <div class="sub" id="sub-title">v2.2物理コア完全継承 + MotoGPバンク角HUD + 60fps補間 + タイヤ接地面</div>
         </div>
-        <div class="meta">DIST <span id="valTrackDist">0</span> m</div>
       </div>
-      <canvas id="mapCanvas" class="viz" height="270"></canvas>
-    </section>
-
-    <!-- 4. Synchronized Telemetry Chart -->
-    <section class="card">
-      <div class="card-header">
-        <div><span class="dot" style="background:var(--green)"></span>DISTANCE-SYNCED GRAPH (SPEED &amp; LEAN)</div>
-        <div class="meta" id="chartCursorMeta">CLICK / DRAG TO SEEK</div>
-      </div>
-      <canvas id="chartCanvas" class="viz" height="270"></canvas>
-    </section>
-  </main>
-
-  <!-- Bottom Playback Bar -->
-  <footer class="transport">
-    <div class="transport-inner">
-      <div class="scrubber-row">
-        <span id="txtCurTime" class="time-txt cur">00:00.00</span>
-        <input id="scrubber" class="scrubber" type="range" min="0" max="1000" value="0" step="1" />
-        <span id="txtTotTime" class="time-txt tot">00:00.00</span>
-        <span id="txtDelta" class="delta-badge">±0.00s</span>
-      </div>
-      <div class="controls-row">
-        <div class="play-group">
-          <button id="btnPlay" class="btn-play">▶ PLAY</button>
-          <button id="btnRewind" class="btn-icon" title="スタートラインへ戻す">⏮</button>
-        </div>
-        <div class="speed-group" id="speedGroup">
-          <button class="speed-btn" data-spd="0.25">0.25x</button>
-          <button class="speed-btn" data-spd="0.5">0.5x</button>
-          <button class="speed-btn active" data-spd="1">1.0x</button>
-          <button class="speed-btn" data-spd="1.5">1.5x</button>
-          <button class="speed-btn" data-spd="2">2.0x</button>
-        </div>
-        <span id="txtFps" class="fps-txt">FPS 60</span>
+      <div class="badges">
+        <span class="badge ok" id="st-badge">READY</span>
+        <span class="badge amber mono" id="hz-badge">GPS: --Hz</span>
+        <span class="badge mono" id="fps-badge">60 FPS</span>
       </div>
     </div>
-  </footer>
 
-  <!-- Settings & CSV Modal -->
-  <div id="modalBackdrop" class="modal-backdrop">
-    <div class="modal">
-      <div class="modal-head">
-        <div class="modal-title">⚙ CSV読み込み・ラップ選択・物理設定</div>
-        <button id="btnCloseModal" class="close-btn">✕ 閉じる</button>
-      </div>
+    <div class="btn-row">
+      <label class="btn amber" for="file-active">📂 Active CSV (比較)</label>
+      <input type="file" id="file-active" accept=".csv,text/csv,text/plain,*/*">
 
-      <div class="section-title">1. RaceChrono CSV 読み込み（ドラッグ＆ドロップ / タップ）</div>
-      <div class="drop-grid">
-        <label class="dropzone" id="dropA">
-          <input type="file" id="fileA" accept=".csv,.txt" />
-          <div class="drop-title c-cyan">Session A（基準 / 水色）</div>
-          <div class="drop-info" id="infoA">内蔵デモ走行（袖ヶ浦モデル）</div>
-        </label>
-        <label class="dropzone b" id="dropB">
-          <input type="file" id="fileB" accept=".csv,.txt" />
-          <div class="drop-title c-purple">Session B（比較 / 紫）</div>
-          <div class="drop-info" id="infoB">内蔵デモ比較（+0.73s）</div>
-        </label>
-      </div>
+      <label class="btn cyan" for="file-ref">📂 Ref CSV (基準)</label>
+      <input type="file" id="file-ref" accept=".csv,text/csv,text/plain,*/*">
 
-      <div class="section-title">2. 比較ラップ選択（自動ベストラップ抽出済み）</div>
-      <div class="form-row">
-        <label for="selLapA">Session A ラップ</label>
-        <select id="selLapA"></select>
-      </div>
-      <div class="form-row">
-        <label for="selLapB">Session B ラップ</label>
-        <select id="selLapB"></select>
-      </div>
+      <button type="button" class="btn" id="btn-demo">🏁 サンプルデモ</button>
+      <button type="button" class="btn" id="btn-settings">⚙️ 車両・物理設定 ▾</button>
 
-      <div class="section-title">3. 同期・補間・タイヤ物理設定</div>
-      <div class="form-row">
-        <label for="selSyncMode">A/B 同期モード</label>
-        <select id="selSyncMode">
-          <option value="distance" selected>距離同期（同一コーナー比較）</option>
-          <option value="time">タイム同期（スタート同時発進レース）</option>
-        </select>
-      </div>
-      <div class="form-row">
-        <label for="selInterp">補間アルゴリズム</label>
-        <select id="selInterp">
-          <option value="spline" selected>Catmull-Rom スプライン（滑らか）</option>
-          <option value="linear">線形補間（Linear）</option>
-        </select>
-      </div>
-      <div class="form-row">
-        <label for="numSmooth">スムージング時定数 (秒)</label>
-        <input id="numSmooth" type="number" min="0.05" max="1.00" step="0.05" value="0.20" />
-      </div>
-      <div class="form-row">
-        <label for="numMaxEdge">タイヤ端 最大バンク角 (deg)</label>
-        <input id="numMaxEdge" type="number" min="45" max="65" step="1" value="56" />
-      </div>
-      <div class="form-row">
-        <label for="numTireWidth">リアタイヤ幅 (mm)</label>
-        <input id="numTireWidth" type="number" min="140" max="210" step="10" value="190" />
-      </div>
-      <div class="form-row">
-        <label for="numComHeight">車体＋ライダー重心高 (mm)</label>
-        <input id="numComHeight" type="number" min="450" max="800" step="10" value="620" />
-      </div>
+      <select class="ctrl" id="sel-smooth" title="平滑化ウィンドウ">
+        <option value="0">平滑: OFF</option>
+        <option value="0.2" selected>平滑: 0.2s</option>
+        <option value="0.5">平滑: 0.5s</option>
+        <option value="1.0">平滑: 1.0s</option>
+      </select>
+    </div>
 
-      <div class="hint">
-        ・RaceChrono の CSV を読み込むと、アウトラップ／インラップを除いた<strong>最速の完全周回1周分</strong>を自動抽出し、コントロールライン通過時点を <code>0.00s / 0m</code> にリセットします。<br>
-        ・デルタタイム（<code>+ / -</code>）はどちらの同期モードでも<strong>同一走行距離地点でのタイム差</strong>を正確に計算します。
+    <!-- Vehicle Physics Settings -->
+    <div class="settings-panel" id="settings-panel">
+      <div class="set-grid">
+        <div class="set-item">
+          <label>車体バンク補正係数 (Bike / CoG)</label>
+          <input type="number" id="cfg-lean-k" value="1.06" step="0.01" min="0.85" max="1.25">
+        </div>
+        <div class="set-item">
+          <label>タイヤ幅・ハングオフ補正 (°)</label>
+          <input type="number" id="cfg-lean-off" value="0.0" step="0.5" min="-8" max="8">
+        </div>
+        <div class="set-item">
+          <label>最小有効ラップ秒数 (s)</label>
+          <input type="number" id="cfg-min-lap" value="25" step="5" min="5" max="180">
+        </div>
+        <div class="set-item">
+          <label>コーナー検出 最小バンク角 (°)</label>
+          <input type="number" id="cfg-corner-lean" value="18" step="2" min="8" max="35">
+        </div>
+        <div class="set-item">
+          <label>リアタイヤ幅 (mm)</label>
+          <input type="number" id="cfg-tire-w" value="190" step="10" min="140" max="210">
+        </div>
+        <div class="set-item">
+          <label>タイヤ端 最大バンク角 (°)</label>
+          <input type="number" id="cfg-tire-edge" value="52" step="1" min="42" max="64">
+        </div>
+      </div>
+      <div class="sub" style="margin-top:6px;">
+        ※ 横G・バンク角の算出ロジックは v2.2 と完全に同一です。再生時はCatmull-Rom補間により60fpsで滑らかに描画します。
       </div>
     </div>
   </div>
 
+  <!-- KPI Cards -->
+  <div class="kpi-grid">
+    <div class="kpi k-spd">
+      <div class="kpi-top">
+        <span>最高速 (Max Speed)</span>
+        <span class="mono" id="kpi-spd-diff">--</span>
+      </div>
+      <div class="kpi-val mono"><span id="kpi-spd">--.-</span><span class="kpi-unit">km/h</span></div>
+      <div class="kpi-sub mono">Ref: <span id="kpi-spd-ref">--.-</span> km/h</div>
+    </div>
+
+    <div class="kpi k-g">
+      <div class="kpi-top">
+        <span>最大G (Act / Ref)</span>
+        <span>Accel / Brk</span>
+      </div>
+      <table class="g-table mono">
+        <tr><td>加速 +G</td><td><span id="kpi-acc">--</span> / <span id="kpi-acc-ref" style="color:var(--muted)">--</span></td></tr>
+        <tr><td>減速 -G</td><td><span id="kpi-brk">--</span> / <span id="kpi-brk-ref" style="color:var(--muted)">--</span></td></tr>
+        <tr><td>横G L/R</td><td><span id="kpi-lat">--</span></td></tr>
+      </table>
+    </div>
+
+    <div class="kpi k-l">
+      <div class="kpi-top">
+        <span>最大左バンク角 (L)</span>
+        <span class="mono" id="kpi-l-diff">--</span>
+      </div>
+      <div class="kpi-val mono"><span id="kpi-l-bike">--.-</span>°<span class="kpi-unit">Bike</span></div>
+      <div class="kpi-sub mono">CoG: <span id="kpi-l-cog">--.-</span>° / Ref: <span id="kpi-l-ref">--.-</span>°</div>
+    </div>
+
+    <div class="kpi k-r">
+      <div class="kpi-top">
+        <span>最大右バンク角 (R)</span>
+        <span class="mono" id="kpi-r-diff">--</span>
+      </div>
+      <div class="kpi-val mono"><span id="kpi-r-bike">--.-</span>°<span class="kpi-unit">Bike</span></div>
+      <div class="kpi-sub mono">CoG: <span id="kpi-r-cog">--.-</span>° / Ref: <span id="kpi-r-ref">--.-</span>°</div>
+    </div>
+  </div>
+
+  <!-- Lap Selectors -->
+  <div class="card">
+    <div class="sess-grid">
+      <div class="sess-box act">
+        <div class="sess-hdr">
+          <span style="color:var(--amber);">Active (比較セッション)</span>
+          <span class="mono" id="act-time">--:--.--</span>
+        </div>
+        <select id="sel-act-lap"></select>
+        <div class="sess-meta mono" id="act-meta">Max -- km/h | Brk --G | Acc --G | Lean R--°/L--°</div>
+      </div>
+
+      <div class="sess-box ref">
+        <div class="sess-hdr">
+          <span style="color:var(--cyan);">Ref (基準セッション)</span>
+          <span class="mono" id="ref-time">--:--.--</span>
+        </div>
+        <select id="sel-ref-lap"></select>
+        <div class="sess-meta mono" id="ref-meta">Max -- km/h | Brk --G | Acc --G | Lean R--°/L--°</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEW: MotoGP Lean HUD & Real-time Tire Contact Patch -->
+  <div class="gp-grid">
+    <div class="card">
+      <div class="sec-title gp">
+        <span>MOTOGP バンク角 HUD (Bike / Ref比較)</span>
+        <span class="mono" id="gp-time-txt" style="color:var(--amber);">0:00.00</span>
+      </div>
+      <canvas id="cv-lean" class="viz" height="225"></canvas>
+      <div class="mini-metrics three mono">
+        <div class="mini-box">
+          <div class="mini-lbl">BIKE LEAN</div>
+          <div class="mini-val" id="gp-lean" style="color:var(--amber);">0.0°</div>
+          <div class="mini-sub" id="gp-lean-ref">Ref: --.-°</div>
+        </div>
+        <div class="mini-box">
+          <div class="mini-lbl">SPEED</div>
+          <div class="mini-val" id="gp-spd">-- km/h</div>
+          <div class="mini-sub" id="gp-spd-ref">Ref: -- km/h</div>
+        </div>
+        <div class="mini-box">
+          <div class="mini-lbl">DELTA</div>
+          <div class="mini-val" id="gp-delta">--.--s</div>
+          <div class="mini-sub" id="gp-long">0.00 G</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec-title tire">
+        <span>リアタイヤ接地面 &amp; トレッド使用状況</span>
+        <span class="mono" id="tire-spec-txt" style="color:var(--muted);">190mm / EDGE 52°</span>
+      </div>
+      <canvas id="cv-tire" class="viz" height="225"></canvas>
+      <div class="mini-metrics mono">
+        <div class="mini-box">
+          <div class="mini-lbl">残りアマリング推定 (UNUSED)</div>
+          <div class="mini-val" id="tire-margin">L --mm / R --mm</div>
+          <div class="mini-sub" id="tire-used-pct">使用幅: --%</div>
+        </div>
+        <div class="mini-box">
+          <div class="mini-lbl">推定リア荷重 / 接地状態</div>
+          <div class="mini-val" id="tire-load">50%</div>
+          <div class="mini-sub" id="tire-state">NEUTRAL</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Workspace: Map + Charts -->
+  <div class="main-grid">
+    <!-- Left: Course Map & Replay + Corner List -->
+    <div class="card">
+      <div class="sec-title">
+        <span>コース軌跡 &amp; コーナー注釈</span>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="btn sm active-btn" id="btn-toggle-ann">注釈 ON</button>
+          <span class="mono" id="cur-dist" style="color:var(--muted);">0 m</span>
+        </div>
+      </div>
+      <div class="map-wrap">
+        <svg id="svg-map" viewBox="0 0 460 368" preserveAspectRatio="xMidYMid meet"></svg>
+      </div>
+
+      <div class="hud-overlay mono">
+        <div class="hud-cell">
+          <div class="hud-lbl">車速 (Act / Ref)</div>
+          <div class="hud-num"><span id="hud-spd" style="color:var(--amber);">--</span> <span style="font-size:11px;color:var(--cyan);" id="hud-spd-ref">/ --</span></div>
+        </div>
+        <div class="hud-cell">
+          <div class="hud-lbl">デルタ (Act-Ref)</div>
+          <div class="hud-num" id="hud-delta">--.--s</div>
+        </div>
+        <div class="hud-cell">
+          <div class="hud-lbl">バンク角 (Bike)</div>
+          <div class="hud-num" id="hud-lean">--.-°</div>
+        </div>
+      </div>
+
+      <div class="replay-bar">
+        <div class="slider-wrap">
+          <input type="range" id="seek-slider" min="0" max="1000" value="0">
+        </div>
+        <div class="replay-btns">
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="btn green sm" id="btn-play">▶ 再生</button>
+            <button type="button" class="btn sm" id="btn-reset">⏮ 先頭</button>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <button type="button" class="btn sm spd-btn" data-spd="0.25">0.25x</button>
+            <button type="button" class="btn sm spd-btn" data-spd="0.5">0.5x</button>
+            <button type="button" class="btn sm spd-btn active-btn" data-spd="1">1x</button>
+            <button type="button" class="btn sm spd-btn" data-spd="2">2x</button>
+            <button type="button" class="btn sm spd-btn" data-spd="4">4x</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Auto-detected Corners Table -->
+      <div class="corner-table-wrap">
+        <table class="corner-table mono">
+          <thead>
+            <tr>
+              <th>コーナー</th>
+              <th>ボトム車速</th>
+              <th>Ref差</th>
+              <th>最大バンク</th>
+              <th>距離</th>
+            </tr>
+          </thead>
+          <tbody id="corner-tbody">
+            <tr><td colspan="5" style="color:var(--muted);text-align:center;">コーナー解析中...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="sub" style="margin-top:5px;">※ コース上の注釈または表の行をタップすると、そのコーナーへジャンプします。</div>
+    </div>
+
+    <!-- Right: Telemetry Charts -->
+    <div class="card">
+      <div class="sec-title">
+        <span>距離同期テレメトリ (タップ/ドラッグでシーク)</span>
+        <div class="legend">
+          <span><i class="dot" style="background:var(--amber);"></i>Active</span>
+          <span><i class="dot" style="background:var(--cyan);"></i>Ref</span>
+        </div>
+      </div>
+
+      <div class="chart-stack">
+        <div class="chart-box">
+          <div class="chart-hdr">
+            <span>車速 (Speed km/h)</span>
+            <span class="mono" id="val-ch-spd">--</span>
+          </div>
+          <svg class="chart-svg" id="ch-spd" viewBox="0 0 600 120" preserveAspectRatio="none"></svg>
+        </div>
+
+        <div class="chart-box">
+          <div class="chart-hdr">
+            <span>タイムデルタ (sec) ※下が速い(-)</span>
+            <span class="mono" id="val-ch-delta">--</span>
+          </div>
+          <svg class="chart-svg sm-h" id="ch-delta" viewBox="0 0 600 95" preserveAspectRatio="none"></svg>
+        </div>
+
+        <div class="chart-box">
+          <div class="chart-hdr">
+            <span>前後G (Accel +G / Brake -G)</span>
+            <span class="mono" id="val-ch-lon">--</span>
+          </div>
+          <svg class="chart-svg sm-h" id="ch-lon" viewBox="0 0 600 95" preserveAspectRatio="none"></svg>
+        </div>
+
+        <div class="chart-box">
+          <div class="chart-hdr">
+            <span>推定バンク角 (Bike °) ※上:右 / 下:左</span>
+            <span class="mono" id="val-ch-lean">--</span>
+          </div>
+          <svg class="chart-svg sm-h" id="ch-lean" viewBox="0 0 600 95" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="statusbar mono">
+  <span id="status-msg">初期化中...</span>
+  <span>v2.3 MOTOGP-HUD</span>
+</div>
+
 <script>
-(() => {
+(function() {
   'use strict';
 
-  // =========================================================
-  // State & Configuration
-  // =========================================================
-  const state = {
-    playing: true,
-    speed: 1.0,
-    compare: true,
-    syncMode: 'distance', // 'distance' | 'time'
-    interpMode: 'spline', // 'spline' | 'linear'
-    smoothSec: 0.20,
-    maxEdgeDeg: 56,
+  var jsWarn = document.getElementById('js-warn');
+  if (jsWarn) jsWarn.style.display = 'none';
+
+  window.onerror = function(msg, url, line) {
+    var eb = document.getElementById('err-banner');
+    if (eb) {
+      eb.style.display = 'block';
+      eb.textContent = 'Script Error (L' + line + '): ' + msg;
+    }
+    return false;
+  };
+
+  var DEG2RAD = Math.PI / 180;
+
+  var state = {
+    isDemo: true,
+    actSession: null,
+    refSession: null,
+    actLapIdx: 0,
+    refLapIdx: 0,
+    smoothSec: 0.2,
+    leanK: 1.06,
+    leanOff: 0.0,
+    minLapSec: 25,
+    minCornerLean: 18,
     tireWidthMm: 190,
-    comHeightMm: 620,
-
-    // Raw parsed multi-lap containers
-    rawA: null,
-    rawB: null,
-    selectedLapKeyA: null,
-    selectedLapKeyB: null,
-
-    // Active single-lap arrays (t=0, dist=0 at start/finish)
-    lapA: [],
-    lapB: [],
-    refOrigin: { lat: 35.4245, lon: 140.0725 },
-    mapBounds: { minX: -1, maxX: 1, minY: -1, maxY: 1 },
-
-    // Playback cursor (time in seconds along Session A)
-    curTime: 0,
-    lastFrameTs: 0,
+    tireEdgeDeg: 52,
+    showAnnotations: true,
+    cursorFrac: 0,
+    playTime: 0,
+    playing: false,
+    playSpeed: 1,
+    lastFrameTime: 0,
     fpsSmooth: 60,
-
-    // Peak tracking & Tire tread usage heatmap (bins -65..+65 deg)
-    peakLeftA: 0,
-    peakRightA: 0,
-    peakLeftB: 0,
-    peakRightB: 0,
-    treadBins: new Float32Array(131), // index = round(deg) + 65
+    rafId: null,
+    gridData: null,
+    treadBins: new Float32Array(131), // full-lap tread usage (-65..+65 deg)
     sparks: []
   };
 
-  // DOM References
-  const el = {
-    leanCanvas: document.getElementById('leanCanvas'),
-    tireCanvas: document.getElementById('tireCanvas'),
-    mapCanvas: document.getElementById('mapCanvas'),
-    chartCanvas: document.getElementById('chartCanvas'),
-
-    btnCompare: document.getElementById('btnCompare'),
-    btnResetPeaks: document.getElementById('btnResetPeaks'),
-    btnSettings: document.getElementById('btnSettings'),
-    btnPlay: document.getElementById('btnPlay'),
-    btnRewind: document.getElementById('btnRewind'),
-    speedGroup: document.getElementById('speedGroup'),
-    scrubber: document.getElementById('scrubber'),
-
-    txtCurTime: document.getElementById('txtCurTime'),
-    txtTotTime: document.getElementById('txtTotTime'),
-    txtDelta: document.getElementById('txtDelta'),
-    txtFps: document.getElementById('txtFps'),
-    syncBadge: document.getElementById('syncBadge'),
-    hudSessionMeta: document.getElementById('hudSessionMeta'),
-    tireSpecMeta: document.getElementById('tireSpecMeta'),
-    lapBadgeA: document.getElementById('lapBadgeA'),
-    lapBadgeB: document.getElementById('lapBadgeB'),
-    valTrackDist: document.getElementById('valTrackDist'),
-
-    valLeanA: document.getElementById('valLeanA'),
-    valPeakA: document.getElementById('valPeakA'),
-    valSpeedA: document.getElementById('valSpeedA'),
-    valSpeedB: document.getElementById('valSpeedB'),
-    valLongG: document.getElementById('valLongG'),
-    valGState: document.getElementById('valGState'),
-    valEdgeMargin: document.getElementById('valEdgeMargin'),
-    valTreadPct: document.getElementById('valTreadPct'),
-    valRearLoad: document.getElementById('valRearLoad'),
-    valLoadState: document.getElementById('valLoadState'),
-
-    modalBackdrop: document.getElementById('modalBackdrop'),
-    btnCloseModal: document.getElementById('btnCloseModal'),
-    dropA: document.getElementById('dropA'),
-    dropB: document.getElementById('dropB'),
-    fileA: document.getElementById('fileA'),
-    fileB: document.getElementById('fileB'),
-    infoA: document.getElementById('infoA'),
-    infoB: document.getElementById('infoB'),
-    selLapA: document.getElementById('selLapA'),
-    selLapB: document.getElementById('selLapB'),
-    selSyncMode: document.getElementById('selSyncMode'),
-    selInterp: document.getElementById('selInterp'),
-    numSmooth: document.getElementById('numSmooth'),
-    numMaxEdge: document.getElementById('numMaxEdge'),
-    numTireWidth: document.getElementById('numTireWidth'),
-    numComHeight: document.getElementById('numComHeight')
-  };
-
-  // =========================================================
-  // Math & Utility Helpers
-  // =========================================================
-  const DEG2RAD = Math.PI / 180;
-  const RAD2DEG = 180 / Math.PI;
-  const G_ACCEL = 9.80665;
-
-  function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-
-  function formatTime(sec) {
-    if (!isFinite(sec) || sec < 0) sec = 0;
-    const m = Math.floor(sec / 60);
-    const s = sec - m * 60;
-    return `${String(m).padStart(2, '0')}:${s.toFixed(2).padStart(5, '0')}`;
+  function $(id) { return document.getElementById(id); }
+  function setStatus(msg) { $('status-msg').textContent = msg; }
+  function fmtTime(sec) {
+    if (!isFinite(sec) || sec < 0) return '--:--.--';
+    var m = Math.floor(sec / 60);
+    var s = sec - m * 60;
+    return m + ':' + (s < 10 ? '0' : '') + s.toFixed(2);
   }
-
-  function latLonToXY(lat, lon, origin) {
-    const R = 6371000;
-    const x = (lon - origin.lon) * DEG2RAD * R * Math.cos(origin.lat * DEG2RAD);
-    const y = (lat - origin.lat) * DEG2RAD * R;
-    return { x, y };
+  function fmtNum(v, d) {
+    if (!isFinite(v)) return '--';
+    return v.toFixed(d === undefined ? 1 : d);
   }
-
-  function haversineDist(lat1, lon1, lat2, lon2) {
-    const R = 6371000;
-    const dLat = (lat2 - lat1) * DEG2RAD;
-    const dLon = (lon2 - lon1) * DEG2RAD;
-    const a = Math.sin(dLat / 2) ** 2 +
-              Math.cos(lat1 * DEG2RAD) * Math.cos(lat2 * DEG2RAD) * Math.sin(dLon / 2) ** 2;
-    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
-
-  function smoothArray(arr, win) {
-    const w = Math.max(1, Math.floor(win));
-    if (w <= 1 || arr.length < 3) return arr.slice();
-    const half = Math.floor(w / 2);
-    const out = new Array(arr.length);
-    for (let i = 0; i < arr.length; i++) {
-      let sum = 0, cnt = 0;
-      for (let k = -half; k <= half; k++) {
-        const idx = i + k;
-        if (idx >= 0 && idx < arr.length) {
-          sum += arr[idx];
-          cnt++;
-        }
-      }
-      out[i] = sum / cnt;
-    }
-    return out;
-  }
-
-  // Time-based zero-phase Gaussian filter (independent of CSV sampling rate)
-  function gaussianSmoothByTime(times, values, sigmaSec) {
-    const n = values.length;
-    if (n < 3 || sigmaSec <= 0.01) return values.slice();
-    const out = new Array(n);
-    const twoSig2 = 2 * sigmaSec * sigmaSec;
-    const cutoff = sigmaSec * 3.0;
-    for (let i = 0; i < n; i++) {
-      const ti = times[i];
-      let wSum = 0, vSum = 0;
-      for (let j = i; j >= 0; j--) {
-        const dt = ti - times[j];
-        if (dt > cutoff) break;
-        const w = Math.exp(-(dt * dt) / twoSig2);
-        wSum += w;
-        vSum += w * values[j];
-      }
-      for (let j = i + 1; j < n; j++) {
-        const dt = times[j] - ti;
-        if (dt > cutoff) break;
-        const w = Math.exp(-(dt * dt) / twoSig2);
-        wSum += w;
-        vSum += w * values[j];
-      }
-      out[i] = wSum > 0 ? vSum / wSum : values[i];
-    }
-    return out;
-  }
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
 
   function catmullRom(p0, p1, p2, p3, t) {
-    const t2 = t * t;
-    const t3 = t2 * t;
+    var t2 = t * t;
+    var t3 = t2 * t;
     return 0.5 * (
       (2 * p1) +
       (-p0 + p2) * t +
@@ -808,721 +682,904 @@
     );
   }
 
-  // Binary search & spline/linear sampling by 'time' or 'dist'
-  function sampleLap(lap, key, target) {
-    const n = lap.length;
-    if (n === 0) return null;
-    if (target <= lap[0][key]) return lap[0];
-    if (target >= lap[n - 1][key]) return lap[n - 1];
-
-    let lo = 0, hi = n - 2;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      if (lap[mid][key] <= target && target <= lap[mid + 1][key]) {
-        lo = mid;
-        break;
-      } else if (lap[mid][key] < target) {
-        lo = mid + 1;
-      } else {
-        hi = mid - 1;
+  // =========================================================
+  // v2.2 CORE LOGIC (100% PRESERVED)
+  // =========================================================
+  function smoothArray(arr, win) {
+    if (win <= 1 || arr.length < 3) return arr.slice();
+    var out = new Array(arr.length);
+    var half = Math.floor(win / 2);
+    for (var i = 0; i < arr.length; i++) {
+      var s = 0, c = 0;
+      var a = Math.max(0, i - half);
+      var b = Math.min(arr.length - 1, i + half);
+      for (var j = a; j <= b; j++) {
+        if (isFinite(arr[j])) { s += arr[j]; c++; }
       }
+      out[i] = c > 0 ? s / c : 0;
     }
-    const i = clamp(lo, 0, n - 2);
-    const p1 = lap[i];
-    const p2 = lap[i + 1];
-    const span = p2[key] - p1[key];
-    const u = span > 1e-6 ? clamp((target - p1[key]) / span, 0, 1) : 0;
-
-    // Monotonic linear for time & dist
-    const time = p1.time + (p2.time - p1.time) * u;
-    const dist = p1.dist + (p2.dist - p1.dist) * u;
-
-    if (state.interpMode === 'spline' && n >= 4) {
-      const p0 = lap[Math.max(0, i - 1)];
-      const p3 = lap[Math.min(n - 1, i + 2)];
-      return {
-        time,
-        dist,
-        x: catmullRom(p0.x, p1.x, p2.x, p3.x, u),
-        y: catmullRom(p0.y, p1.y, p2.y, p3.y, u),
-        speed: Math.max(0, catmullRom(p0.speed, p1.speed, p2.speed, p3.speed, u)),
-        lean: clamp(catmullRom(p0.lean, p1.lean, p2.lean, p3.lean, u), -65, 65),
-        longG: clamp(catmullRom(p0.longG, p1.longG, p2.longG, p3.longG, u), -2.0, 1.5)
-      };
-    }
-
-    return {
-      time,
-      dist,
-      x: p1.x + (p2.x - p1.x) * u,
-      y: p1.y + (p2.y - p1.y) * u,
-      speed: p1.speed + (p2.speed - p1.speed) * u,
-      lean: p1.lean + (p2.lean - p1.lean) * u,
-      longG: p1.longG + (p2.longG - p1.longG) * u
-    };
+    return out;
   }
 
-  // =========================================================
-  // RaceChrono CSV Parser & Auto Best-Lap Extractor
-  // =========================================================
-  function parseRaceChronoCSV(text, fileName) {
-    const lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+  function haversine(lat1, lon1, lat2, lon2) {
+    var R = 6371000;
+    var toRad = Math.PI / 180;
+    var dLat = (lat2 - lat1) * toRad;
+    var dLon = (lon2 - lon1) * toRad;
+    var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
 
-    // Find header row (contains timestamp/time and latitude)
-    let headerIdx = -1;
-    let headers = [];
-    for (let i = 0; i < Math.min(lines.length, 40); i++) {
-      const line = lines[i].trim();
-      if (!line) continue;
-      const cols = line.split(',').map(c => c.replace(/^"|"$/g, '').trim().toLowerCase());
-      const hasTime = cols.some(c => c.includes('timestamp') || c === 'time' || c.startsWith('time '));
-      const hasLat = cols.some(c => c.includes('latitude') || c === 'lat');
-      if (hasTime && hasLat) {
+  function splitCSV(line) {
+    var res = [];
+    var cur = '';
+    var inQ = false;
+    for (var i = 0; i < line.length; i++) {
+      var ch = line[i];
+      if (ch === '"') {
+        inQ = !inQ;
+      } else if (ch === ',' && !inQ) {
+        res.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    res.push(cur.trim());
+    return res;
+  }
+
+  function fillNaNLinear(arr, tArr) {
+    var n = arr.length;
+    var firstValid = -1;
+    for (var i = 0; i < n; i++) {
+      if (isFinite(arr[i])) { firstValid = i; break; }
+    }
+    if (firstValid === -1) return false;
+    for (var k = 0; k < firstValid; k++) arr[k] = arr[firstValid];
+    var prevIdx = firstValid;
+    for (var j = firstValid + 1; j < n; j++) {
+      if (isFinite(arr[j])) {
+        if (j - prevIdx > 1) {
+          var t0 = tArr[prevIdx], t1 = tArr[j];
+          var v0 = arr[prevIdx], v1 = arr[j];
+          var dt = t1 - t0;
+          for (var m = prevIdx + 1; m < j; m++) {
+            var frac = dt > 1e-6 ? (tArr[m] - t0) / dt : (m - prevIdx) / (j - prevIdx);
+            arr[m] = v0 + (v1 - v0) * frac;
+          }
+        }
+        prevIdx = j;
+      }
+    }
+    for (var e = prevIdx + 1; e < n; e++) arr[e] = arr[prevIdx];
+    return true;
+  }
+
+  function parseCSVText(text, fileName) {
+    var lines = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n').split('\n');
+    var headerIdx = -1;
+    var headers = [];
+    var units = [];
+
+    for (var i = 0; i < Math.min(lines.length, 45); i++) {
+      var low = lines[i].toLowerCase();
+      if (low.indexOf('timestamp') !== -1 || low.indexOf('time (s)') !== -1 ||
+          (low.indexOf('latitude') !== -1 && low.indexOf('longitude') !== -1)) {
         headerIdx = i;
-        headers = cols;
+        headers = splitCSV(lines[i]).map(function(h) { return h.toLowerCase(); });
         break;
       }
     }
     if (headerIdx === -1) {
-      throw new Error('CSVヘッダー（timestamp / latitude）が見つかりませんでした。RaceChrono v2/v3形式のCSVを選択してください。');
+      throw new Error('CSVヘッダー（timestamp / latitude / longitude）が見つかりません');
     }
 
-    // Check optional units row directly below header
-    let dataStartIdx = headerIdx + 1;
-    let units = [];
-    if (dataStartIdx < lines.length) {
-      const probe = lines[dataStartIdx].split(',').map(c => c.replace(/^"|"$/g, '').trim().toLowerCase());
-      const numericCount = probe.filter(v => v !== '' && !isNaN(Number(v))).length;
-      if (numericCount < 2) {
-        units = probe;
-        dataStartIdx++;
+    var dataStart = headerIdx + 1;
+    if (dataStart < lines.length) {
+      var nextCols = splitCSV(lines[dataStart]);
+      var numCount = 0;
+      for (var k = 0; k < nextCols.length; k++) {
+        if (nextCols[k] !== '' && isFinite(Number(nextCols[k]))) numCount++;
+      }
+      if (numCount < 2) {
+        units = nextCols.map(function(u) { return u.toLowerCase(); });
+        dataStart++;
       }
     }
 
-    const findCol = (preds) => headers.findIndex(h => preds.some(p => h === p || h.includes(p)));
-
-    const iTime = findCol(['timestamp', 'time']);
-    const iLap  = findCol(['lap_number', 'lap #', 'lap']);
-    const iDist = findCol(['distance_traveled', 'distance']);
-    const iLat  = findCol(['latitude', 'lat']);
-    const iLon  = findCol(['longitude', 'lon', 'lng']);
-    const iSpd  = findCol(['speed']);
-    const iLean = findCol(['lean_angle', 'lean']);
-    const iLonG = findCol(['longitudinal_acc', 'long_acc', 'accel_x']);
-
-    // Speed unit detection (RaceChrono v3 uses m/s by default)
-    let speedToKmh = 3.6;
-    const spdHeader = iSpd >= 0 ? headers[iSpd] : '';
-    const spdUnit = iSpd >= 0 && units[iSpd] ? units[iSpd] : '';
-    if (spdHeader.includes('km/h') || spdHeader.includes('kph') || spdUnit.includes('km/h') || spdUnit.includes('kph')) {
-      speedToKmh = 1.0;
-    } else if (spdHeader.includes('mph') || spdUnit.includes('mph')) {
-      speedToKmh = 1.60934;
+    function findCol(keys) {
+      for (var k = 0; k < keys.length; k++) {
+        for (var c = 0; c < headers.length; c++) {
+          if (headers[c] === keys[k] || headers[c].indexOf(keys[k]) !== -1) return c;
+        }
+      }
+      return -1;
     }
 
-    // Distance unit detection
-    let distToM = 1.0;
-    const distHeader = iDist >= 0 ? headers[iDist] : '';
-    const distUnit = iDist >= 0 && units[iDist] ? units[iDist] : '';
-    if ((distHeader.includes('(km)') || distUnit === 'km') && !distUnit.includes('m/')) {
-      distToM = 1000.0;
+    var cTime = findCol(['timestamp', 'elapsed_time', 'time (s)', 'time']);
+    var cLap  = findCol(['lap_number', 'lap #', 'lap']);
+    var cDist = findCol(['distance_traveled', 'distance']);
+    var cLat  = findCol(['latitude', 'lat']);
+    var cLon  = findCol(['longitude', 'lon', 'lng']);
+    var cSpd  = findCol(['speed']);
+    var cLatG = findCol(['lateral_acc', 'lateral acceleration', 'lat_g', 'latg']);
+    var cLonG = findCol(['longitudinal_acc', 'longitudinal acceleration', 'lon_g', 'long']);
+
+    if (cTime === -1) throw new Error('時刻列 (timestamp) が見つかりません');
+
+    var spdIsMs = false;
+    if (cSpd !== -1) {
+      var hSpd = headers[cSpd] || '';
+      var uSpd = units[cSpd] || '';
+      if (hSpd.indexOf('m/s') !== -1 || uSpd.indexOf('m/s') !== -1) spdIsMs = true;
+    }
+    var distIsKm = false;
+    if (cDist !== -1) {
+      var hDist = headers[cDist] || '';
+      var uDist = units[cDist] || '';
+      if (hDist.indexOf('km') !== -1 || uDist === 'km') distIsKm = true;
+    }
+    var latGIsMs2 = false;
+    if (cLatG !== -1 && ((headers[cLatG] || '').indexOf('m/s') !== -1 || (units[cLatG] || '').indexOf('m/s') !== -1)) {
+      latGIsMs2 = true;
+    }
+    var lonGIsMs2 = false;
+    if (cLonG !== -1 && ((headers[cLonG] || '').indexOf('m/s') !== -1 || (units[cLonG] || '').indexOf('m/s') !== -1)) {
+      lonGIsMs2 = true;
     }
 
-    const rawRows = [];
-    for (let i = dataStartIdx; i < lines.length; i++) {
-      const line = lines[i].trim();
-      if (!line) continue;
-      const cols = line.split(',');
-      const t = parseFloat(cols[iTime]);
-      const lat = parseFloat(cols[iLat]);
-      const lon = parseFloat(cols[iLon]);
-      if (!isFinite(t) || !isFinite(lat) || !isFinite(lon)) continue;
-      if (Math.abs(lat) < 0.001 && Math.abs(lon) < 0.001) continue;
+    var rawRows = [];
+    for (var r = dataStart; r < lines.length; r++) {
+      var ln = lines[r].trim();
+      if (!ln) continue;
+      var cols = splitCSV(ln);
+      var t = parseFloat(cols[cTime]);
+      if (!isFinite(t)) continue;
 
-      const lapRaw = iLap >= 0 ? cols[iLap]?.trim() : '';
-      const lapNum = lapRaw !== '' && !isNaN(Number(lapRaw)) ? Math.round(Number(lapRaw)) : null;
-      const distVal = iDist >= 0 ? parseFloat(cols[iDist]) : NaN;
-      const spdVal = iSpd >= 0 ? parseFloat(cols[iSpd]) : NaN;
-      const leanVal = iLean >= 0 ? parseFloat(cols[iLean]) : NaN;
-      const longGVal = iLonG >= 0 ? parseFloat(cols[iLonG]) : NaN;
+      var lap = cLap !== -1 ? parseInt(cols[cLap], 10) : 1;
+      if (!isFinite(lap)) lap = 0;
+
+      var lat = cLat !== -1 ? parseFloat(cols[cLat]) : NaN;
+      var lon = cLon !== -1 ? parseFloat(cols[cLon]) : NaN;
+      if (lat === 0 && lon === 0) { lat = NaN; lon = NaN; }
+
+      var spd = cSpd !== -1 ? parseFloat(cols[cSpd]) : NaN;
+      var dist = cDist !== -1 ? parseFloat(cols[cDist]) : NaN;
+      var latG = cLatG !== -1 ? parseFloat(cols[cLatG]) : NaN;
+      var lonG = cLonG !== -1 ? parseFloat(cols[cLonG]) : NaN;
+
+      if (latGIsMs2 && isFinite(latG)) latG /= 9.80665;
+      if (lonGIsMs2 && isFinite(lonG)) lonG /= 9.80665;
 
       rawRows.push({
-        time: t,
-        lap: lapNum,
-        dist: isFinite(distVal) ? distVal * distToM : NaN,
-        lat,
-        lon,
-        speed: isFinite(spdVal) ? spdVal * speedToKmh : NaN,
-        leanRaw: isFinite(leanVal) ? leanVal : NaN,
-        longGRaw: isFinite(longGVal) ? longGVal : NaN
+        t: t, lap: lap, lat: lat, lon: lon,
+        spd: spd, dist: dist, latG: latG, lonG: lonG
       });
     }
 
-    if (rawRows.length < 15) {
-      throw new Error('有効なGPSデータ行が不足しています。');
-    }
+    if (rawRows.length < 10) throw new Error('有効なデータ行が少なすぎます (' + rawRows.length + '行)');
 
-    // Fill missing cumulative distance via Haversine if needed
-    let cumDist = 0;
-    for (let i = 0; i < rawRows.length; i++) {
-      if (i > 0) {
-        cumDist += haversineDist(rawRows[i - 1].lat, rawRows[i - 1].lon, rawRows[i].lat, rawRows[i].lon);
+    if (!spdIsMs && cSpd !== -1) {
+      var maxS = 0;
+      for (var i2 = 0; i2 < rawRows.length; i2++) {
+        if (isFinite(rawRows[i2].spd) && rawRows[i2].spd > maxS) maxS = rawRows[i2].spd;
       }
-      if (!isFinite(rawRows[i].dist)) {
-        rawRows[i].dist = cumDist;
-      }
-      if (!isFinite(rawRows[i].speed) && i > 0) {
-        const dt = rawRows[i].time - rawRows[i - 1].time;
-        const dd = rawRows[i].dist - rawRows[i - 1].dist;
-        rawRows[i].speed = dt > 0.01 ? (dd / dt) * 3.6 : 0;
-      } else if (!isFinite(rawRows[i].speed)) {
-        rawRows[i].speed = 0;
+      if (maxS > 15 && maxS < 85 && units.length === 0 && headers[cSpd].indexOf('km') === -1 && headers[cSpd].indexOf('kph') === -1) {
+        spdIsMs = true;
       }
     }
 
-    // Group into laps
-    const lapsMap = new Map();
-    const hasValidLapCol = rawRows.some(r => r.lap !== null && r.lap >= 0);
-
-    if (hasValidLapCol) {
-      for (const r of rawRows) {
-        if (r.lap === null || r.lap < 0) continue;
-        if (!lapsMap.has(r.lap)) lapsMap.set(r.lap, []);
-        lapsMap.get(r.lap).push(r);
+    var lapMap = {};
+    var lapOrder = [];
+    for (var i3 = 0; i3 < rawRows.length; i3++) {
+      var row = rawRows[i3];
+      if (spdIsMs && isFinite(row.spd)) row.spd *= 3.6;
+      if (distIsKm && isFinite(row.dist)) row.dist *= 1000;
+      if (!lapMap[row.lap]) {
+        lapMap[row.lap] = [];
+        lapOrder.push(row.lap);
       }
+      lapMap[row.lap].push(row);
     }
 
-    if (lapsMap.size === 0) {
-      lapsMap.set(1, rawRows);
-    }
-
-    // Build lap summaries & detect best complete lap
-    const lapEntries = [];
-    const sortedKeys = Array.from(lapsMap.keys()).sort((a, b) => a - b);
-    for (const k of sortedKeys) {
-      const seg = lapsMap.get(k);
-      if (seg.length < 15) continue;
-      const duration = seg[seg.length - 1].time - seg[0].time;
-      const distSpan = seg[seg.length - 1].dist - seg[0].dist;
-      if (duration <= 1 || distSpan <= 50) continue;
-      lapEntries.push({
-        key: String(k),
-        lapNum: k,
-        rows: seg,
-        duration,
-        distSpan
-      });
-    }
-
-    if (lapEntries.length === 0) {
-      throw new Error('有効なラップを抽出できませんでした。');
-    }
-
-    // Determine median lap distance among laps > 500m to reject partial out/in laps
-    const longLaps = lapEntries.filter(l => l.distSpan > 500);
-    let bestKey = lapEntries[0].key;
-
-    if (longLaps.length > 0) {
-      const dists = longLaps.map(l => l.distSpan).sort((a, b) => a - b);
-      const medianDist = dists[Math.floor(dists.length / 2)];
-      // Exclude first & last if >= 3 laps AND distance matches typical full lap
-      const candidatePool = longLaps.length >= 3
-        ? longLaps.slice(1, -1)
-        : longLaps;
-
-      const completeLaps = candidatePool.filter(l =>
-        l.distSpan >= medianDist * 0.85 &&
-        l.distSpan <= medianDist * 1.15 &&
-        l.duration >= 15
-      );
-      const finalPool = completeLaps.length > 0 ? completeLaps : candidatePool;
-      let minDur = Infinity;
-      for (const l of finalPool) {
-        if (l.duration < minDur) {
-          minDur = l.duration;
-          bestKey = l.key;
+    var prevGpsT = NaN, gpsDtSum = 0, gpsDtCnt = 0;
+    for (var i4 = 0; i4 < Math.min(rawRows.length, 600); i4++) {
+      if (isFinite(rawRows[i4].lat)) {
+        if (isFinite(prevGpsT)) {
+          var gdt = rawRows[i4].t - prevGpsT;
+          if (gdt > 0.02 && gdt < 2.5) { gpsDtSum += gdt; gpsDtCnt++; }
         }
+        prevGpsT = rawRows[i4].t;
+      }
+    }
+    var gpsHz = gpsDtCnt > 0 ? Math.round(1 / (gpsDtSum / gpsDtCnt)) : 10;
+    if (gpsHz < 1) gpsHz = 1;
+
+    var dtSum = 0, dtCnt = 0;
+    for (var i5 = 1; i5 < Math.min(rawRows.length, 400); i5++) {
+      var dt = rawRows[i5].t - rawRows[i5 - 1].t;
+      if (dt > 0.005 && dt < 2.0) { dtSum += dt; dtCnt++; }
+    }
+    var sampleHz = dtCnt > 0 ? Math.round(1 / (dtSum / dtCnt)) : gpsHz;
+    if (sampleHz < 1) sampleHz = 1;
+
+    var laps = [];
+    for (var l = 0; l < lapOrder.length; l++) {
+      var num = lapOrder[l];
+      var pts = lapMap[num];
+      if (pts.length < 10) continue;
+      var duration = pts[pts.length - 1].t - pts[0].t;
+      if (duration < state.minLapSec) continue;
+      laps.push(processLap(num, pts, sampleHz, gpsHz));
+    }
+
+    if (laps.length === 0) {
+      var bestNum = lapOrder[0], bestLen = 0;
+      for (var l2 = 0; l2 < lapOrder.length; l2++) {
+        if (lapMap[lapOrder[l2]].length > bestLen) {
+          bestLen = lapMap[lapOrder[l2]].length;
+          bestNum = lapOrder[l2];
+        }
+      }
+      laps.push(processLap(bestNum, lapMap[bestNum], sampleHz, gpsHz));
+    }
+
+    var bestIdx = 0;
+    for (var b = 1; b < laps.length; b++) {
+      if (laps[b].lapTime < laps[bestIdx].lapTime) bestIdx = b;
+    }
+
+    return {
+      name: fileName || 'Session',
+      hz: gpsHz,
+      laps: laps,
+      bestIdx: bestIdx
+    };
+  }
+
+  function processLap(lapNum, pts, sampleHz, gpsHz) {
+    var n = pts.length;
+    var t0 = pts[0].t;
+    var t = new Array(n);
+    var dist = new Array(n);
+    var spd = new Array(n);
+    var lat = new Array(n);
+    var lon = new Array(n);
+    var latG = new Array(n);
+    var lonG = new Array(n);
+
+    for (var i = 0; i < n; i++) {
+      t[i] = pts[i].t - t0;
+      lat[i] = pts[i].lat;
+      lon[i] = pts[i].lon;
+      spd[i] = pts[i].spd;
+      dist[i] = pts[i].dist;
+      latG[i] = pts[i].latG;
+      lonG[i] = pts[i].lonG;
+    }
+
+    var hasGPS = fillNaNLinear(lat, t) && fillNaNLinear(lon, t);
+    var hasSpd = fillNaNLinear(spd, t);
+    var hasDist = fillNaNLinear(dist, t) && (dist[n - 1] - dist[0] > 100);
+    var hasLatG = fillNaNLinear(latG, t);
+    var hasLonG = fillNaNLinear(lonG, t);
+
+    if (!hasSpd) {
+      for (var s0 = 0; s0 < n; s0++) spd[s0] = 0;
+    }
+
+    if (hasDist) {
+      var d0 = dist[0];
+      for (var d1 = 0; d1 < n; d1++) dist[d1] = Math.max(0, dist[d1] - d0);
+    } else {
+      var cumD = 0;
+      dist[0] = 0;
+      for (var d2 = 1; d2 < n; d2++) {
+        if (hasGPS) {
+          cumD += haversine(lat[d2 - 1], lon[d2 - 1], lat[d2], lon[d2]);
+        } else {
+          cumD += (spd[d2] / 3.6) * Math.max(0, t[d2] - t[d2 - 1]);
+        }
+        dist[d2] = cumD;
+      }
+    }
+
+    var gpsLatG = new Array(n);
+    var head = new Array(n);
+    for (var h = 0; h < n; h++) {
+      var p1 = Math.max(0, h - 1), p2 = Math.min(n - 1, h + 1);
+      if (hasGPS) {
+        var dy = lat[p2] - lat[p1];
+        var dx = (lon[p2] - lon[p1]) * Math.cos(lat[h] * Math.PI / 180);
+        head[h] = (dx * dx + dy * dy > 1e-12) ? Math.atan2(dx, dy) : (h > 0 ? head[h - 1] : 0);
+      } else {
+        head[h] = 0;
+      }
+    }
+
+    var stepSpan = Math.max(1, Math.round(sampleHz * 0.25));
+    for (var g = 0; g < n; g++) {
+      var prev = Math.max(0, g - stepSpan);
+      var next = Math.min(n - 1, g + stepSpan);
+      var dt = t[next] - t[prev];
+      if (hasGPS && dt > 0.05) {
+        var dh = head[next] - head[prev];
+        while (dh > Math.PI) dh -= 2 * Math.PI;
+        while (dh < -Math.PI) dh += 2 * Math.PI;
+        var vMs = spd[g] / 3.6;
+        gpsLatG[g] = clamp((vMs * (dh / dt)) / 9.80665, -1.6, 1.6);
+      } else {
+        gpsLatG[g] = 0;
+      }
+
+      if (!hasLonG) {
+        if (dt > 0.05) {
+          var dv = (spd[next] - spd[prev]) / 3.6;
+          lonG[g] = clamp(dv / dt / 9.80665, -1.8, 1.3);
+        } else {
+          lonG[g] = 0;
+        }
+      }
+    }
+
+    if (!hasLatG) {
+      latG = gpsLatG;
+    } else if (hasGPS) {
+      var dot = 0;
+      for (var c = 0; c < n; c++) {
+        if (Math.abs(gpsLatG[c]) > 0.15) dot += latG[c] * gpsLatG[c];
+      }
+      if (dot < 0) {
+        for (var c2 = 0; c2 < n; c2++) latG[c2] = -latG[c2];
       }
     }
 
     return {
-      fileName,
-      laps: lapEntries,
-      bestKey
+      lapNum: lapNum,
+      lapTime: t[n - 1],
+      totalDist: dist[n - 1],
+      hz: gpsHz,
+      sampleHz: sampleHz,
+      t: t,
+      dist: dist,
+      spd: spd,
+      lat: lat,
+      lon: lon,
+      latG: latG,
+      lonG: lonG
     };
   }
 
-  // Normalize a single selected lap into t=0, dist=0, local XY, theoretical lean & longG
-  function buildNormalizedLap(rawRows, origin) {
-    const t0 = rawRows[0].time;
-    const d0 = rawRows[0].dist;
+  function analyzeLap(rawLap) {
+    var win = Math.max(1, Math.round(state.smoothSec * rawLap.sampleHz));
+    var spd = smoothArray(rawLap.spd, win);
+    var lonG = smoothArray(rawLap.lonG, win);
+    var latG = smoothArray(rawLap.latG, win);
+    var n = spd.length;
+    var cogLean = new Array(n);
+    var bikeLean = new Array(n);
 
-    const pts = rawRows.map(r => {
-      const xy = latLonToXY(r.lat, r.lon, origin);
-      return {
-        time: Math.max(0, r.time - t0),
-        dist: Math.max(0, r.dist - d0),
-        lat: r.lat,
-        lon: r.lon,
-        x: xy.x,
-        y: xy.y,
-        speed: Math.max(0, r.speed),
-        leanRaw: r.leanRaw,
-        longGRaw: r.longGRaw,
-        lean: 0,
-        longG: 0
-      };
-    });
+    var maxSpd = 0, maxAcc = 0, maxBrk = 0;
+    var maxLatR = 0, maxLatL = 0;
+    var maxCogR = 0, maxCogL = 0;
+    var maxBikeR = 0, maxBikeL = 0;
 
-    // Ensure strictly non-decreasing distance
-    for (let i = 1; i < pts.length; i++) {
-      if (pts[i].dist < pts[i - 1].dist) {
-        pts[i].dist = pts[i - 1].dist + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+    for (var i = 0; i < n; i++) {
+      var s = spd[i];
+      if (s > maxSpd) maxSpd = s;
+      if (lonG[i] > maxAcc) maxAcc = lonG[i];
+      if (lonG[i] < maxBrk) maxBrk = lonG[i];
+
+      var lg = latG[i];
+      var cog = Math.atan(lg) * 180 / Math.PI;
+      var sign = cog >= 0 ? 1 : -1;
+      var bike = Math.abs(cog) > 2 ? sign * Math.max(0, Math.abs(cog) * state.leanK + state.leanOff) : cog;
+
+      cogLean[i] = cog;
+      bikeLean[i] = bike;
+
+      if (lg > maxLatR) maxLatR = lg;
+      if (-lg > maxLatL) maxLatL = -lg;
+      if (cog > maxCogR) maxCogR = cog;
+      if (-cog > maxCogL) maxCogL = -cog;
+      if (bike > maxBikeR) maxBikeR = bike;
+      if (-bike > maxBikeL) maxBikeL = -bike;
+    }
+
+    return {
+      raw: rawLap,
+      lapNum: rawLap.lapNum,
+      lapTime: rawLap.lapTime,
+      totalDist: rawLap.totalDist,
+      t: rawLap.t,
+      dist: rawLap.dist,
+      lat: rawLap.lat,
+      lon: rawLap.lon,
+      spd: spd,
+      lonG: lonG,
+      latG: latG,
+      cogLean: cogLean,
+      bikeLean: bikeLean,
+      stats: {
+        maxSpd: maxSpd,
+        maxAcc: maxAcc,
+        maxBrk: Math.abs(maxBrk),
+        maxLatR: maxLatR,
+        maxLatL: maxLatL,
+        maxCogR: maxCogR,
+        maxCogL: maxCogL,
+        maxBikeR: maxBikeR,
+        maxBikeL: maxBikeL
       }
-    }
-
-    const hasLeanCol = pts.filter(p => isFinite(p.leanRaw) && Math.abs(p.leanRaw) > 0.5).length > pts.length * 0.1;
-    const hasLongGCol = pts.filter(p => isFinite(p.longGRaw) && Math.abs(p.longGRaw) > 0.05).length > pts.length * 0.1;
-
-    // 1. Extract unique GPS keyframes (avoid duplicate-row plateaus)
-    const kfIdx = [0];
-    for (let i = 1; i < pts.length; i++) {
-      const prev = pts[kfIdx[kfIdx.length - 1]];
-      const move = Math.hypot(pts[i].x - prev.x, pts[i].y - prev.y);
-      const dt = pts[i].time - prev.time;
-      if (move > 0.08 && dt > 0.015) {
-        kfIdx.push(i);
-      }
-    }
-    if (kfIdx[kfIdx.length - 1] !== pts.length - 1) {
-      kfIdx.push(pts.length - 1);
-    }
-
-    const K = kfIdx.length;
-    if (K < 4) return pts;
-
-    const kfTimes = kfIdx.map(i => pts[i].time);
-    const kfDist  = kfIdx.map(i => pts[i].dist);
-    let kfX       = kfIdx.map(i => pts[i].x);
-    let kfY       = kfIdx.map(i => pts[i].y);
-    const kfSpd   = kfIdx.map(i => pts[i].speed);
-    const kfLeanC = kfIdx.map(i => pts[i].leanRaw);
-    const kfLonGC = kfIdx.map(i => pts[i].longGRaw);
-
-    // 2. For high-rate GPS (>2Hz), lightly pre-smooth (x, y) to kill quantization jitter while preserving apex radius
-    const avgDt = (kfTimes[K - 1] - kfTimes[0]) / Math.max(1, K - 1);
-    if (avgDt < 0.45) {
-      const xySig = Math.max(0.15, state.smoothSec * 0.9);
-      kfX = gaussianSmoothByTime(kfTimes, kfX, xySig);
-      kfY = gaussianSmoothByTime(kfTimes, kfY, xySig);
-    }
-
-    // 3. Resample keyframes via Catmull-Rom spline onto a uniform 20Hz (0.05s) curve
-    //    This reconstructs smooth corner arcs even from 1Hz phone GPS without chord-cutting
-    const dense = [];
-    for (let k = 0; k < K - 1; k++) {
-      const k0 = Math.max(0, k - 1);
-      const k1 = k;
-      const k2 = k + 1;
-      const k3 = Math.min(K - 1, k + 2);
-      const dtSeg = kfTimes[k2] - kfTimes[k1];
-      const sub = Math.max(1, Math.round(dtSeg / 0.05));
-      for (let s = 0; s < sub; s++) {
-        const u = s / sub;
-        dense.push({
-          time: kfTimes[k1] + dtSeg * u,
-          dist: kfDist[k1] + (kfDist[k2] - kfDist[k1]) * u,
-          x: catmullRom(kfX[k0], kfX[k1], kfX[k2], kfX[k3], u),
-          y: catmullRom(kfY[k0], kfY[k1], kfY[k2], kfY[k3], u),
-          speed: Math.max(0, catmullRom(kfSpd[k0], kfSpd[k1], kfSpd[k2], kfSpd[k3], u)),
-          leanRaw: hasLeanCol ? (kfLeanC[k1] + (kfLeanC[k2] - kfLeanC[k1]) * u) : NaN,
-          longGRaw: hasLongGCol ? (kfLonGC[k1] + (kfLonGC[k2] - kfLonGC[k1]) * u) : NaN,
-          lean: 0,
-          longG: 0
-        });
-      }
-    }
-    dense.push({
-      time: kfTimes[K - 1],
-      dist: kfDist[K - 1],
-      x: kfX[K - 1],
-      y: kfY[K - 1],
-      speed: kfSpd[K - 1],
-      leanRaw: kfLeanC[K - 1],
-      longGRaw: kfLonGC[K - 1],
-      lean: 0,
-      longG: 0
-    });
-
-    // 4. Compute 3-point Menger curvature on the smooth 20Hz spline (+/- 0.15s)
-    //    and apply motorcycle tire-crown contact patch shift correction
-    const M = dense.length;
-    const dTimes = dense.map(p => p.time);
-    const leanRaw = new Array(M).fill(0);
-    const longGRaw = new Array(M).fill(0);
-    const span = 3; // 3 * 0.05s = +/- 0.15s
-    const rt = state.tireWidthMm * 0.5;
-    const hCom = Math.max(rt + 150, state.comHeightMm);
-    const tireFactor = rt / (hCom - rt);
-
-    for (let i = 0; i < M; i++) {
-      if (hasLeanCol && isFinite(dense[i].leanRaw)) {
-        leanRaw[i] = dense[i].leanRaw;
-      } else if (i >= span && i < M - span) {
-        const p0 = dense[i - span];
-        const p1 = dense[i];
-        const p2 = dense[i + span];
-        const dx1 = p1.x - p0.x, dy1 = p1.y - p0.y;
-        const dx2 = p2.x - p1.x, dy2 = p2.y - p1.y;
-        const dx3 = p2.x - p0.x, dy3 = p2.y - p0.y;
-        const d1 = Math.hypot(dx1, dy1);
-        const d2 = Math.hypot(dx2, dy2);
-        const d3 = Math.hypot(dx3, dy3);
-        if (d1 > 0.2 && d2 > 0.2 && d3 > 0.2) {
-          const cross = dx1 * dy2 - dy1 * dx2;
-          const kappa = (2.0 * cross) / (d1 * d2 * d3);
-          const vMs = p1.speed / 3.6;
-          const latAccel = vMs * vMs * kappa;
-          // Thin-wheel CoM angle (Right turn = positive, Left turn = negative)
-          const phiCom = -Math.atan2(latAccel, G_ACCEL);
-          // Geometric tire-width correction: phi_eff = phi_com + asin((r_t / (h - r_t)) * sin(phi_com))
-          const sinShift = clamp(tireFactor * Math.sin(phiCom), -0.95, 0.95);
-          const phiEff = phiCom + Math.asin(sinShift);
-          leanRaw[i] = clamp(phiEff * RAD2DEG, -63, 63);
-        }
-      }
-
-      if (hasLongGCol && isFinite(dense[i].longGRaw)) {
-        longGRaw[i] = dense[i].longGRaw;
-      } else if (i >= span && i < M - span) {
-        const dt = dense[i + span].time - dense[i - span].time;
-        if (dt > 0.05) {
-          const dv = (dense[i + span].speed - dense[i - span].speed) / 3.6;
-          longGRaw[i] = clamp((dv / dt) / G_ACCEL, -1.6, 1.2);
-        }
-      }
-    }
-
-    // Fill edges
-    for (let i = 0; i < Math.min(span, M); i++) {
-      leanRaw[i] = leanRaw[Math.min(span, M - 1)];
-      longGRaw[i] = longGRaw[Math.min(span, M - 1)];
-    }
-    for (let i = Math.max(0, M - span); i < M; i++) {
-      leanRaw[i] = leanRaw[Math.max(0, M - span - 1)];
-      longGRaw[i] = longGRaw[Math.max(0, M - span - 1)];
-    }
-
-    // 5. Light zero-phase Gaussian smoothing (preserves apex peaks while removing residual noise)
-    const leanSmooth = gaussianSmoothByTime(dTimes, leanRaw, state.smoothSec);
-    const longGSmooth = gaussianSmoothByTime(dTimes, longGRaw, Math.max(0.18, state.smoothSec));
-
-    for (let i = 0; i < M; i++) {
-      dense[i].lean = leanSmooth[i];
-      dense[i].longG = longGSmooth[i];
-    }
-
-    return dense;
+    };
   }
 
-  // =========================================================
-  // Built-in Demo Generator (Sodegaura-like 2.4km circuit)
-  // =========================================================
-  function generateDemoTrack() {
-    const waypoints = [
-      [0, 0], [180, 120], [340, 230], [430, 290], [490, 260],
-      [510, 180], [470, 90], [410, 30], [350, 70], [290, 140],
-      [220, 100], [190, 10], [270, -70], [380, -140], [320, -210],
-      [180, -170], [80, -90], [-40, -130], [-110, -70], [-70, -30], [0, 0]
-    ];
+  function interpAtDist(lap, targetD) {
+    var dArr = lap.dist;
+    var n = dArr.length;
+    if (targetD <= dArr[0]) {
+      return { t: lap.t[0], spd: lap.spd[0], lonG: lap.lonG[0], latG: lap.latG[0], cogLean: lap.cogLean[0], bikeLean: lap.bikeLean[0], lat: lap.lat[0], lon: lap.lon[0] };
+    }
+    if (targetD >= dArr[n - 1]) {
+      return { t: lap.t[n - 1], spd: lap.spd[n - 1], lonG: lap.lonG[n - 1], latG: lap.latG[n - 1], cogLean: lap.cogLean[n - 1], bikeLean: lap.bikeLean[n - 1], lat: lap.lat[n - 1], lon: lap.lon[n - 1] };
+    }
+    var lo = 0, hi = n - 1;
+    while (hi - lo > 1) {
+      var mid = (lo + hi) >> 1;
+      if (dArr[mid] <= targetD) lo = mid; else hi = mid;
+    }
+    var span = dArr[hi] - dArr[lo];
+    var f = span > 1e-6 ? (targetD - dArr[lo]) / span : 0;
+    return {
+      t: lap.t[lo] + (lap.t[hi] - lap.t[lo]) * f,
+      spd: lap.spd[lo] + (lap.spd[hi] - lap.spd[lo]) * f,
+      lonG: lap.lonG[lo] + (lap.lonG[hi] - lap.lonG[lo]) * f,
+      latG: lap.latG[lo] + (lap.latG[hi] - lap.latG[lo]) * f,
+      cogLean: lap.cogLean[lo] + (lap.cogLean[hi] - lap.cogLean[lo]) * f,
+      bikeLean: lap.bikeLean[lo] + (lap.bikeLean[hi] - lap.bikeLean[lo]) * f,
+      lat: lap.lat[lo] + (lap.lat[hi] - lap.lat[lo]) * f,
+      lon: lap.lon[lo] + (lap.lon[hi] - lap.lon[lo]) * f
+    };
+  }
 
-    // Dense Catmull-Rom closed loop
-    const dense = [];
-    const N = waypoints.length - 1;
-    const subSteps = 22;
-    for (let i = 0; i < N; i++) {
-      const p0 = waypoints[(i - 1 + N) % N];
-      const p1 = waypoints[i];
-      const p2 = waypoints[(i + 1) % N];
-      const p3 = waypoints[(i + 2) % N];
-      for (let s = 0; s < subSteps; s++) {
-        const t = s / subSteps;
-        dense.push({
-          x: catmullRom(p0[0], p1[0], p2[0], p3[0], t),
-          y: catmullRom(p0[1], p1[1], p2[1], p3[1], t)
-        });
+  // Real-time distance lookup from playback time (for realistic speed in corners/straights)
+  function interpDistAtTime(lap, targetT) {
+    var tArr = lap.t;
+    var n = tArr.length;
+    if (targetT <= tArr[0]) return lap.dist[0];
+    if (targetT >= tArr[n - 1]) return lap.dist[n - 1];
+    var lo = 0, hi = n - 1;
+    while (hi - lo > 1) {
+      var mid = (lo + hi) >> 1;
+      if (tArr[mid] <= targetT) lo = mid; else hi = mid;
+    }
+    var span = tArr[hi] - tArr[lo];
+    var f = span > 1e-6 ? (targetT - tArr[lo]) / span : 0;
+    return lap.dist[lo] + (lap.dist[hi] - lap.dist[lo]) * f;
+  }
+
+  // Smooth 60fps Catmull-Rom interpolation on the synchronized grid
+  function sampleGridSmooth(ptsArr, frac) {
+    if (!ptsArr || !ptsArr.length || !ptsArr[0]) return null;
+    var n = ptsArr.length;
+    var fIdx = clamp(frac, 0, 1) * (n - 1);
+    var i1 = Math.floor(fIdx);
+    if (i1 >= n - 1) return ptsArr[n - 1];
+    var u = fIdx - i1;
+    var i0 = Math.max(0, i1 - 1);
+    var i2 = Math.min(n - 1, i1 + 1);
+    var i3 = Math.min(n - 1, i1 + 2);
+    var p0 = ptsArr[i0], p1 = ptsArr[i1], p2 = ptsArr[i2], p3 = ptsArr[i3];
+    return {
+      t: p1.t + (p2.t - p1.t) * u,
+      spd: Math.max(0, catmullRom(p0.spd, p1.spd, p2.spd, p3.spd, u)),
+      lonG: catmullRom(p0.lonG, p1.lonG, p2.lonG, p3.lonG, u),
+      latG: catmullRom(p0.latG, p1.latG, p2.latG, p3.latG, u),
+      cogLean: catmullRom(p0.cogLean, p1.cogLean, p2.cogLean, p3.cogLean, u),
+      bikeLean: clamp(catmullRom(p0.bikeLean, p1.bikeLean, p2.bikeLean, p3.bikeLean, u), -65, 65),
+      lat: catmullRom(p0.lat, p1.lat, p2.lat, p3.lat, u),
+      lon: catmullRom(p0.lon, p1.lon, p2.lon, p3.lon, u)
+    };
+  }
+
+  function detectCorners(gd) {
+    var G = gd.G;
+    var minLean = state.minCornerLean;
+    var leanSm = smoothArray(gd.actPts.map(function(p) { return p.bikeLean; }), 5);
+    var spdSm = smoothArray(gd.actPts.map(function(p) { return p.spd; }), 3);
+
+    var segs = [];
+    var cur = null;
+    for (var i = 0; i < G; i++) {
+      var ln = leanSm[i];
+      var absLn = Math.abs(ln);
+      var dir = ln >= 0 ? 1 : -1;
+      if (absLn >= minLean) {
+        if (!cur || cur.dir !== dir) {
+          if (cur) segs.push(cur);
+          cur = { start: i, end: i, dir: dir };
+        } else {
+          cur.end = i;
+        }
+      } else {
+        if (cur) { segs.push(cur); cur = null; }
       }
     }
+    if (cur) segs.push(cur);
 
-    // Scale to ~2436m
-    let rawLen = 0;
-    for (let i = 1; i < dense.length; i++) {
-      rawLen += Math.hypot(dense[i].x - dense[i - 1].x, dense[i].y - dense[i - 1].y);
+    var merged = [];
+    for (var s = 0; s < segs.length; s++) {
+      var seg = segs[s];
+      var segDist = gd.dists[seg.end] - gd.dists[seg.start];
+      if (segDist < 15) continue;
+      if (merged.length > 0) {
+        var prev = merged[merged.length - 1];
+        var gapDist = gd.dists[seg.start] - gd.dists[prev.end];
+        if (prev.dir === seg.dir && gapDist < 45) {
+          prev.end = seg.end;
+          continue;
+        }
+      }
+      merged.push({ start: seg.start, end: seg.end, dir: seg.dir });
     }
-    const scale = 2436 / rawLen;
-    dense.forEach(p => { p.x *= scale; p.y *= scale; });
 
-    function makeSession(paceFactor) {
-      const origin = state.refOrigin;
-      const R = 6371000;
-      const rows = [];
-      let t = 0;
-      let dist = 0;
+    var corners = [];
+    var padIdx = Math.max(2, Math.round(G * 0.015));
+    for (var c = 0; c < merged.length; c++) {
+      var m = merged[c];
+      var sIdx = Math.max(0, m.start - padIdx);
+      var eIdx = Math.min(G - 1, m.end + padIdx);
 
-      // Estimate curvature for realistic speed profile
-      const curv = dense.map((p, i) => {
-        const a = dense[(i - 2 + dense.length) % dense.length];
-        const b = dense[(i + 2) % dense.length];
-        const v1x = p.x - a.x, v1y = p.y - a.y;
-        const v2x = b.x - p.x, v2y = b.y - p.y;
-        const cross = v1x * v2y - v1y * v2x;
-        const dot = v1x * v2x + v1y * v2y;
-        const ang = Math.atan2(cross, dot);
-        const seg = Math.hypot(v1x, v1y) + Math.hypot(v2x, v2y);
-        return seg > 0.1 ? Math.abs(ang) / (seg * 0.5) : 0;
+      var peakLean = 0, peakLeanIdx = m.start;
+      for (var j = m.start; j <= m.end; j++) {
+        var al = Math.abs(gd.actPts[j].bikeLean);
+        if (al > peakLean) { peakLean = al; peakLeanIdx = j; }
+      }
+      if (peakLean < minLean + 2) continue;
+
+      var minSpd = Infinity, botIdx = peakLeanIdx;
+      for (var k = sIdx; k <= eIdx; k++) {
+        if (spdSm[k] < minSpd) { minSpd = spdSm[k]; botIdx = k; }
+      }
+      var exactBotSpd = gd.actPts[botIdx].spd;
+
+      var refBotSpd = NaN, refPeakLean = NaN;
+      if (gd.ref) {
+        var rMinS = Infinity, rMaxL = 0;
+        for (var r = sIdx; r <= eIdx; r++) {
+          var rp = gd.refPts[r];
+          if (!rp) continue;
+          if (rp.spd < rMinS) rMinS = rp.spd;
+          var rl = Math.abs(rp.bikeLean);
+          if (rl > rMaxL) rMaxL = rl;
+        }
+        refBotSpd = rMinS;
+        refPeakLean = rMaxL;
+      }
+
+      corners.push({
+        num: corners.length + 1,
+        dir: m.dir > 0 ? 'R' : 'L',
+        botIdx: botIdx,
+        peakLeanIdx: peakLeanIdx,
+        frac: botIdx / (G - 1),
+        dist: gd.dists[botIdx],
+        botSpd: exactBotSpd,
+        peakLean: peakLean,
+        refBotSpd: refBotSpd,
+        refPeakLean: refPeakLean,
+        lat: gd.actPts[botIdx].lat,
+        lon: gd.actPts[botIdx].lon
       });
-      const curvSmooth = smoothArray(curv, 11);
+    }
+    return corners;
+  }
 
-      for (let i = 0; i < dense.length; i++) {
-        if (i > 0) {
-          const dd = Math.hypot(dense[i].x - dense[i - 1].x, dense[i].y - dense[i - 1].y);
-          dist += dd;
-          const maxCornerV = Math.sqrt((1.15 * G_ACCEL) / Math.max(curvSmooth[i], 0.002));
-          const spdMs = clamp(maxCornerV, 16, 56) * paceFactor;
-          t += dd / spdMs;
-        }
-        const maxCornerV = Math.sqrt((1.15 * G_ACCEL) / Math.max(curvSmooth[i], 0.002));
-        const spdKmh = clamp(maxCornerV, 16, 56) * paceFactor * 3.6;
+  function buildDemoSessions() {
+    var hz = 10;
+    var N = 880;
+    function trackXY(u) {
+      var a = u * Math.PI * 2;
+      var x = 420 * Math.cos(a) + 95 * Math.cos(2 * a - 0.4) - 45 * Math.sin(3 * a);
+      var y = 250 * Math.sin(a) + 65 * Math.sin(2 * a + 0.3) + 35 * Math.cos(4 * a);
+      return { x: x, y: y };
+    }
 
-        const lat = origin.lat + (dense[i].y / R) * RAD2DEG;
-        const lon = origin.lon + (dense[i].x / (R * Math.cos(origin.lat * DEG2RAD))) * RAD2DEG;
-        rows.push({
-          time: t,
-          lap: 1,
-          dist,
-          lat,
-          lon,
-          speed: spdKmh,
-          leanRaw: NaN,
-          longGRaw: NaN
+    function makeLap(lapNum, paceFactor) {
+      var pts = [];
+      var baseLat = 35.4000, baseLon = 140.0000;
+      var mPerLat = 111320;
+      var mPerLon = 111320 * Math.cos(baseLat * Math.PI / 180);
+      var t = 0, cumD = 0;
+
+      for (var i = 0; i <= N; i++) {
+        var u = i / N;
+        var p = trackXY(u);
+        var pNext = trackXY((i + 1) / N);
+        var pPrev = trackXY((i - 1 + N) / N);
+
+        var dx1 = p.x - pPrev.x, dy1 = p.y - pPrev.y;
+        var dx2 = pNext.x - p.x, dy2 = pNext.y - p.y;
+        var ds = Math.sqrt(dx1 * dx1 + dy1 * dy1);
+        if (i > 0) cumD += ds;
+
+        var h1 = Math.atan2(dx1, dy1);
+        var h2 = Math.atan2(dx2, dy2);
+        var dh = h2 - h1;
+        while (dh > Math.PI) dh -= 2 * Math.PI;
+        while (dh < -Math.PI) dh += 2 * Math.PI;
+        var curv = Math.abs(dh) / Math.max(ds, 1);
+
+        var maxV = Math.sqrt(Math.max(0.1, 0.92 * 9.80665) / Math.max(curv, 1e-4)) * 3.6;
+        var targetKmh = clamp(maxV * paceFactor, 65, 198 * paceFactor);
+        var vMs = targetKmh / 3.6;
+        if (i > 0) t += ds / Math.max(vMs, 8);
+
+        pts.push({
+          t: t, lap: lapNum,
+          lat: baseLat + p.y / mPerLat,
+          lon: baseLon + p.x / mPerLon,
+          spd: targetKmh, dist: cumD,
+          latG: NaN, lonG: NaN
         });
       }
-      return {
-        fileName: paceFactor >= 1 ? 'DEMO Session A' : 'DEMO Session B',
-        bestKey: '1',
-        laps: [{
-          key: '1',
-          lapNum: 1,
-          rows,
-          duration: rows[rows.length - 1].time,
-          distSpan: rows[rows.length - 1].dist
-        }]
-      };
+      return processLap(lapNum, pts, hz, hz);
     }
 
-    state.rawA = makeSession(1.0);
-    state.rawB = makeSession(0.975);
-    state.selectedLapKeyA = state.rawA.bestKey;
-    state.selectedLapKeyB = state.rawB.bestKey;
-    rebuildActiveLaps();
+    return {
+      act: { name: 'Demo_B', hz: hz, laps: [makeLap(1, 0.99), makeLap(2, 1.02)], bestIdx: 1 },
+      ref: { name: 'Demo_A', hz: hz, laps: [makeLap(1, 0.98), makeLap(2, 1.00)], bestIdx: 1 }
+    };
   }
 
-  // =========================================================
-  // Rebuild Active Laps, Bounds & UI Selectors
-  // =========================================================
-  function populateLapSelect(selectEl, rawObj, selectedKey) {
-    selectEl.innerHTML = '';
-    if (!rawObj) return;
-    for (const l of rawObj.laps) {
-      const opt = document.createElement('option');
-      opt.value = l.key;
-      const isBest = l.key === rawObj.bestKey ? ' ★BEST' : '';
-      opt.textContent = `Lap ${l.lapNum} — ${formatTime(l.duration)} (${Math.round(l.distSpan)}m)${isBest}`;
-      if (l.key === selectedKey) opt.selected = true;
-      selectEl.appendChild(opt);
+  function populateSelect(selId, session, selectedIdx) {
+    var sel = $(selId);
+    sel.innerHTML = '';
+    if (!session) return;
+    for (var i = 0; i < session.laps.length; i++) {
+      var lap = session.laps[i];
+      var opt = document.createElement('option');
+      opt.value = String(i);
+      var tag = (i === session.bestIdx) ? ' ★BEST' : '';
+      opt.textContent = 'Lap ' + lap.lapNum + '  (' + fmtTime(lap.lapTime) + ')' + tag;
+      if (i === selectedIdx) opt.selected = true;
+      sel.appendChild(opt);
     }
   }
 
-  function rebuildActiveLaps() {
-    if (!state.rawA) return;
-    const entryA = state.rawA.laps.find(l => l.key === state.selectedLapKeyA) || state.rawA.laps[0];
-    state.selectedLapKeyA = entryA.key;
-
-    // Use Session A's start point as shared GPS origin so A & B align pixel-for-pixel
-    state.refOrigin = { lat: entryA.rows[0].lat, lon: entryA.rows[0].lon };
-    state.lapA = buildNormalizedLap(entryA.rows, state.refOrigin);
-
-    if (state.rawB) {
-      const entryB = state.rawB.laps.find(l => l.key === state.selectedLapKeyB) || state.rawB.laps[0];
-      state.selectedLapKeyB = entryB.key;
-      state.lapB = buildNormalizedLap(entryB.rows, state.refOrigin);
-      el.lapBadgeB.textContent = `B: L${entryB.lapNum}${entryB.key === state.rawB.bestKey ? '★' : ''}`;
-    } else {
-      state.lapB = [];
-    }
-
-    el.lapBadgeA.textContent = `A: L${entryA.lapNum}${entryA.key === state.rawA.bestKey ? '★' : ''}`;
-    const totalDist = state.lapA[state.lapA.length - 1]?.dist || 0;
-    const totalTime = state.lapA[state.lapA.length - 1]?.time || 0;
-    el.valTrackDist.textContent = Math.round(totalDist);
-    el.txtTotTime.textContent = formatTime(totalTime);
-    el.hudSessionMeta.textContent = `${state.rawA.fileName.slice(0, 18)}`;
-
-    // Compute map bounding box
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    const allPts = state.lapB.length ? state.lapA.concat(state.lapB) : state.lapA;
-    for (const p of allPts) {
-      if (p.x < minX) minX = p.x;
-      if (p.x > maxX) maxX = p.x;
-      if (p.y < minY) minY = p.y;
-      if (p.y > maxY) maxY = p.y;
-    }
-    state.mapBounds = { minX, maxX, minY, maxY };
-
-    populateLapSelect(el.selLapA, state.rawA, state.selectedLapKeyA);
-    populateLapSelect(el.selLapB, state.rawB, state.selectedLapKeyB);
-
-    state.curTime = 0;
-    resetPeaks();
-  }
-
-  function resetPeaks() {
-    state.peakLeftA = 0;
-    state.peakRightA = 0;
-    state.peakLeftB = 0;
-    state.peakRightB = 0;
+  function buildFullLapTreadHeatmap(act) {
     state.treadBins.fill(0);
-    state.sparks = [];
+    var n = act.bikeLean.length;
+    for (var i = 0; i < n; i++) {
+      var deg = Math.round(clamp(act.bikeLean[i], -64, 64));
+      var bin = deg + 65;
+      state.treadBins[bin] = Math.min(1, state.treadBins[bin] + 0.08);
+      if (bin > 0) state.treadBins[bin - 1] = Math.min(1, state.treadBins[bin - 1] + 0.03);
+      if (bin < 130) state.treadBins[bin + 1] = Math.min(1, state.treadBins[bin + 1] + 0.03);
+    }
+  }
+
+  function recomputeAndRender() {
+    if (!state.actSession) return;
+    var actRaw = state.actSession.laps[state.actLapIdx] || state.actSession.laps[0];
+    var refRaw = state.refSession ? (state.refSession.laps[state.refLapIdx] || state.refSession.laps[0]) : null;
+
+    var act = analyzeLap(actRaw);
+    var ref = refRaw ? analyzeLap(refRaw) : null;
+    buildFullLapTreadHeatmap(act);
+
+    $('hz-badge').textContent = 'GPS: ' + actRaw.hz + 'Hz';
+    $('tire-spec-txt').textContent = state.tireWidthMm + 'mm / EDGE ' + state.tireEdgeDeg + '°';
+
+    $('act-time').textContent = fmtTime(act.lapTime);
+    $('act-meta').textContent =
+      'Max ' + fmtNum(act.stats.maxSpd, 1) + ' km/h | Brk -' + fmtNum(act.stats.maxBrk, 2) +
+      'G | Acc +' + fmtNum(act.stats.maxAcc, 2) + 'G | Lean R' + fmtNum(act.stats.maxBikeR, 1) +
+      '°/L' + fmtNum(act.stats.maxBikeL, 1) + '°';
+
+    if (ref) {
+      $('ref-time').textContent = fmtTime(ref.lapTime);
+      $('ref-meta').textContent =
+        'Max ' + fmtNum(ref.stats.maxSpd, 1) + ' km/h | Brk -' + fmtNum(ref.stats.maxBrk, 2) +
+        'G | Acc +' + fmtNum(ref.stats.maxAcc, 2) + 'G | Lean R' + fmtNum(ref.stats.maxBikeR, 1) +
+        '°/L' + fmtNum(ref.stats.maxBikeL, 1) + '°';
+    } else {
+      $('ref-time').textContent = '--:--.--';
+      $('ref-meta').textContent = 'Ref CSV未読込';
+    }
+
+    $('kpi-spd').textContent = fmtNum(act.stats.maxSpd, 1);
+    $('kpi-spd-ref').textContent = ref ? fmtNum(ref.stats.maxSpd, 1) : '--.-';
+    if (ref) {
+      var sd = act.stats.maxSpd - ref.stats.maxSpd;
+      $('kpi-spd-diff').textContent = (sd >= 0 ? '+' : '') + fmtNum(sd, 1);
+      $('kpi-spd-diff').className = 'mono ' + (sd >= 0 ? 'diff-pos' : 'diff-neg');
+    } else {
+      $('kpi-spd-diff').textContent = '--';
+    }
+
+    $('kpi-acc').textContent = '+' + fmtNum(act.stats.maxAcc, 2);
+    $('kpi-acc-ref').textContent = ref ? ('+' + fmtNum(ref.stats.maxAcc, 2)) : '--';
+    $('kpi-brk').textContent = '-' + fmtNum(act.stats.maxBrk, 2);
+    $('kpi-brk-ref').textContent = ref ? ('-' + fmtNum(ref.stats.maxBrk, 2)) : '--';
+    $('kpi-lat').textContent = fmtNum(act.stats.maxLatL, 2) + ' / ' + fmtNum(act.stats.maxLatR, 2);
+
+    $('kpi-l-bike').textContent = fmtNum(act.stats.maxBikeL, 1);
+    $('kpi-l-cog').textContent = fmtNum(act.stats.maxCogL, 1);
+    $('kpi-l-ref').textContent = ref ? fmtNum(ref.stats.maxBikeL, 1) : '--.-';
+    $('kpi-l-diff').textContent = ref ? ((act.stats.maxBikeL - ref.stats.maxBikeL >= 0 ? '+' : '') + fmtNum(act.stats.maxBikeL - ref.stats.maxBikeL, 1) + '°') : '--';
+
+    $('kpi-r-bike').textContent = fmtNum(act.stats.maxBikeR, 1);
+    $('kpi-r-cog').textContent = fmtNum(act.stats.maxCogR, 1);
+    $('kpi-r-ref').textContent = ref ? fmtNum(ref.stats.maxBikeR, 1) : '--.-';
+    $('kpi-r-diff').textContent = ref ? ((act.stats.maxBikeR - ref.stats.maxBikeR >= 0 ? '+' : '') + fmtNum(act.stats.maxBikeR - ref.stats.maxBikeR, 1) + '°') : '--';
+
+    var G = 260;
+    var maxD = act.totalDist;
+    var dists = new Array(G);
+    var actPts = new Array(G);
+    var refPts = new Array(G);
+    var deltas = new Array(G);
+
+    for (var i = 0; i < G; i++) {
+      var frac = i / (G - 1);
+      var dA = frac * maxD;
+      dists[i] = dA;
+      actPts[i] = interpAtDist(act, dA);
+      if (ref) {
+        var dR = frac * ref.totalDist;
+        refPts[i] = interpAtDist(ref, dR);
+        deltas[i] = actPts[i].t - refPts[i].t;
+      } else {
+        refPts[i] = null;
+        deltas[i] = 0;
+      }
+    }
+
+    state.gridData = {
+      G: G, maxD: maxD, dists: dists,
+      act: act, ref: ref, actPts: actPts, refPts: refPts, deltas: deltas,
+      corners: []
+    };
+    state.gridData.corners = detectCorners(state.gridData);
+    state.playTime = interpAtDist(act, state.cursorFrac * maxD).t;
+
+    drawMap();
+    renderCornerTable();
+    drawAllCharts();
+    updateCursorUI();
   }
 
   // =========================================================
-  // Canvas Sizing Helper (HiDPI crisp rendering)
+  // NEW: Canvas Sizing, MotoGP Lean HUD & Tire Visualizer
   // =========================================================
   function fitCanvas(canvas) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const rect = canvas.getBoundingClientRect();
-    const w = Math.max(200, Math.floor(rect.width * dpr));
-    const h = Math.max(120, Math.floor(rect.height * dpr));
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var rect = canvas.getBoundingClientRect();
+    var w = Math.max(200, Math.floor(rect.width * dpr));
+    var h = Math.max(120, Math.floor(rect.height * dpr));
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
     }
-    const ctx = canvas.getContext('2d');
+    var ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    return { ctx, w: rect.width, h: rect.height };
+    return { ctx: ctx, w: rect.width, h: rect.height };
   }
 
-  // =========================================================
-  // 1. Draw MotoGP Lean Angle Gauge & Bike Silhouette
-  // =========================================================
-  function drawLeanHUD(sA, sB) {
-    const { ctx, w, h } = fitCanvas(el.leanCanvas);
+  function drawMotoGPLeanHUD(ap, rp, stats) {
+    var cv = $('cv-lean');
+    if (!cv) return;
+    var res = fitCanvas(cv);
+    var ctx = res.ctx, w = res.w, h = res.h;
     ctx.clearRect(0, 0, w, h);
 
-    const cx = w * 0.5;
-    const cy = h * 0.80;
-    const radius = Math.min(w * 0.40, h * 0.68);
-    const maxDeg = 65;
+    var cx = w * 0.5;
+    var cy = h * 0.80;
+    var radius = Math.min(w * 0.39, h * 0.67);
+    var maxDeg = 65;
 
-    // Background radial arc (-65° to +65° from vertical top -PI/2)
-    const startAng = -Math.PI / 2 - maxDeg * DEG2RAD;
-    const endAng = -Math.PI / 2 + maxDeg * DEG2RAD;
+    var startAng = -Math.PI / 2 - maxDeg * DEG2RAD;
+    var endAng = -Math.PI / 2 + maxDeg * DEG2RAD;
 
+    // Background gauge track
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.arc(cx, cy, radius, startAng, endAng);
     ctx.strokeStyle = 'rgba(255,255,255,0.09)';
-    ctx.lineWidth = 14;
+    ctx.lineWidth = 13;
     ctx.stroke();
 
-    // Tick marks every 15 deg
-    for (let deg = -60; deg <= 60; deg += 15) {
-      const a = -Math.PI / 2 + deg * DEG2RAD;
-      const rIn = radius - 14;
-      const rOut = radius + 12;
+    // Ticks every 15 deg
+    for (var deg = -60; deg <= 60; deg += 15) {
+      var a = -Math.PI / 2 + deg * DEG2RAD;
       ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * rIn, cy + Math.sin(a) * rIn);
-      ctx.lineTo(cx + Math.cos(a) * rOut, cy + Math.sin(a) * rOut);
+      ctx.moveTo(cx + Math.cos(a) * (radius - 13), cy + Math.sin(a) * (radius - 13));
+      ctx.lineTo(cx + Math.cos(a) * (radius + 11), cy + Math.sin(a) * (radius + 11));
       ctx.strokeStyle = deg === 0 ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.18)';
       ctx.lineWidth = deg === 0 ? 2 : 1.2;
       ctx.stroke();
 
-      const rTxt = radius + 24;
-      ctx.fillStyle = '#8a9bb8';
+      var rTxt = radius + 22;
+      ctx.fillStyle = '#94a3b8';
       ctx.font = '700 10px sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(`${Math.abs(deg)}°`, cx + Math.cos(a) * rTxt, cy + Math.sin(a) * rTxt);
+      ctx.fillText(Math.abs(deg) + '°', cx + Math.cos(a) * rTxt, cy + Math.sin(a) * rTxt);
     }
 
-    // Session B arc (thin purple outer ring)
-    if (state.compare && sB) {
-      const aB = -Math.PI / 2 + clamp(sB.lean, -maxDeg, maxDeg) * DEG2RAD;
+    // Ref lean outer ring (cyan)
+    if (rp) {
+      var leanR = clamp(rp.bikeLean, -maxDeg, maxDeg);
+      var aR = -Math.PI / 2 + leanR * DEG2RAD;
       ctx.beginPath();
-      ctx.arc(cx, cy, radius + 10, -Math.PI / 2, aB, sB.lean < 0);
-      ctx.strokeStyle = 'rgba(192, 132, 252, 0.75)';
+      ctx.arc(cx, cy, radius + 9, -Math.PI / 2, aR, leanR < 0);
+      ctx.strokeStyle = 'rgba(34, 211, 238, 0.8)';
       ctx.lineWidth = 4;
       ctx.stroke();
     }
 
-    // Session A live lean arc
-    const leanA = clamp(sA.lean, -maxDeg, maxDeg);
-    const aA = -Math.PI / 2 + leanA * DEG2RAD;
-    const absA = Math.abs(leanA);
-    const grad = ctx.createLinearGradient(cx - radius, cy, cx + radius, cy);
-    grad.addColorStop(0, '#ff2e5b');
-    grad.addColorStop(0.25, '#ffb300');
-    grad.addColorStop(0.5, '#00e5ff');
-    grad.addColorStop(0.75, '#ffb300');
-    grad.addColorStop(1, '#ff2e5b');
+    // Active lean live arc (gradient)
+    var leanA = clamp(ap.bikeLean, -maxDeg, maxDeg);
+    var absA = Math.abs(leanA);
+    var aA = -Math.PI / 2 + leanA * DEG2RAD;
+    var grad = ctx.createLinearGradient(cx - radius, cy, cx + radius, cy);
+    grad.addColorStop(0, '#f43f5e');
+    grad.addColorStop(0.25, '#f59e0b');
+    grad.addColorStop(0.5, '#22d3ee');
+    grad.addColorStop(0.75, '#f59e0b');
+    grad.addColorStop(1, '#f43f5e');
 
     ctx.beginPath();
     ctx.arc(cx, cy, radius, -Math.PI / 2, aA, leanA < 0);
     ctx.strokeStyle = grad;
-    ctx.lineWidth = 14;
+    ctx.lineWidth = 13;
     ctx.stroke();
 
-    // Peak markers for A
-    const drawPeakTick = (deg, color) => {
-      if (Math.abs(deg) < 1) return;
-      const a = -Math.PI / 2 + clamp(deg, -maxDeg, maxDeg) * DEG2RAD;
+    // Lap Max Peak ticks (L & R from exact v2.2 stats)
+    function drawPeak(degVal) {
+      if (Math.abs(degVal) < 2) return;
+      var ang = -Math.PI / 2 + clamp(degVal, -maxDeg, maxDeg) * DEG2RAD;
       ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * (radius - 10), cy + Math.sin(a) * (radius - 10));
-      ctx.lineTo(cx + Math.cos(a) * (radius + 10), cy + Math.sin(a) * (radius + 10));
-      ctx.strokeStyle = color;
+      ctx.moveTo(cx + Math.cos(ang) * (radius - 9), cy + Math.sin(ang) * (radius - 9));
+      ctx.lineTo(cx + Math.cos(ang) * (radius + 9), cy + Math.sin(ang) * (radius + 9));
+      ctx.strokeStyle = '#f43f5e';
       ctx.lineWidth = 3;
       ctx.stroke();
-    };
-    drawPeakTick(-state.peakLeftA, '#ff2e5b');
-    drawPeakTick(state.peakRightA, '#ff2e5b');
+    }
+    drawPeak(-stats.maxBikeL);
+    drawPeak(stats.maxBikeR);
 
-    // Ground horizon line
+    // Asphalt horizon
     ctx.beginPath();
-    ctx.moveTo(cx - radius * 0.95, cy + 6);
-    ctx.lineTo(cx + radius * 0.95, cy + 6);
-    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.moveTo(cx - radius * 0.95, cy + 5);
+    ctx.lineTo(cx + radius * 0.95, cy + 5);
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
     // Rear-view Bike + Hanging-off Rider silhouette
     ctx.save();
-    ctx.translate(cx, cy + 5);
+    ctx.translate(cx, cy + 4);
     ctx.rotate(leanA * DEG2RAD);
-
-    const bikeScale = Math.min(1, radius / 115);
-    ctx.scale(bikeScale, bikeScale);
+    var sc = Math.min(1, radius / 112);
+    ctx.scale(sc, sc);
 
     // Rear tire
-    ctx.fillStyle = '#1d2638';
-    ctx.strokeStyle = '#60759c';
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#64748b';
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(-13, -34, 26, 34, 9);
+    if (ctx.roundRect) ctx.roundRect(-13, -34, 26, 34, 9);
+    else ctx.rect(-13, -34, 26, 34);
     ctx.fill();
     ctx.stroke();
 
-    // Tail cowl & frame
-    ctx.fillStyle = '#00e5ff';
+    // Tail cowl
+    ctx.fillStyle = '#f59e0b';
     ctx.beginPath();
     ctx.moveTo(-14, -36);
     ctx.lineTo(-9, -64);
@@ -1531,72 +1588,66 @@
     ctx.closePath();
     ctx.fill();
 
-    // Exhaust muffler (right side)
+    // Muffler
     ctx.fillStyle = '#94a3b8';
     ctx.beginPath();
-    ctx.roundRect(12, -38, 6, 18, 3);
+    if (ctx.roundRect) ctx.roundRect(12, -38, 6, 18, 3);
+    else ctx.rect(12, -38, 6, 18);
     ctx.fill();
 
-    // Rider body hanging off toward inside of turn
-    const hang = clamp(leanA / 45, -1, 1) * 18;
-    // Torso
-    ctx.fillStyle = '#e8eefc';
+    // Rider hanging off inside
+    var hang = clamp(leanA / 42, -1, 1) * 18;
+    ctx.fillStyle = '#f8fafc';
     ctx.beginPath();
     ctx.ellipse(hang, -80, 14, 18, hang * 0.015, 0, Math.PI * 2);
     ctx.fill();
+
     // Helmet
-    ctx.fillStyle = '#ff2e5b';
+    ctx.fillStyle = '#f43f5e';
     ctx.beginPath();
     ctx.arc(hang * 1.15, -104, 11, 0, Math.PI * 2);
     ctx.fill();
-    // Visor reflection
-    ctx.fillStyle = '#0b1220';
+    ctx.fillStyle = '#090d14';
     ctx.beginPath();
     ctx.arc(hang * 1.15, -104, 6, 0.2, Math.PI - 0.2);
     ctx.fill();
 
-    // Inside knee out when leaning > 20 deg
-    if (absA > 20) {
-      const side = Math.sign(leanA);
-      ctx.strokeStyle = '#e8eefc';
+    // Inside knee out when leaning > 18 deg
+    if (absA > 18) {
+      var side = leanA >= 0 ? 1 : -1;
+      ctx.strokeStyle = '#f8fafc';
       ctx.lineWidth = 6;
       ctx.beginPath();
       ctx.moveTo(hang * 0.7, -66);
       ctx.lineTo(side * (24 + Math.min(absA, 55) * 0.2), -44);
       ctx.stroke();
-      // Knee slider puck
-      ctx.fillStyle = absA >= 48 ? '#ffb300' : '#ff2e5b';
+      ctx.fillStyle = absA >= 44 ? '#f59e0b' : '#f43f5e';
       ctx.beginPath();
       ctx.arc(side * (27 + Math.min(absA, 55) * 0.2), -42, 4, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
 
-    // Knee-down spark particles >= 48°
-    if (absA >= 48 && state.playing) {
-      const side = Math.sign(leanA);
-      const sx = cx + side * (radius * 0.42);
-      const sy = cy + 4;
-      for (let k = 0; k < 2; k++) {
+    // Knee-down spark particles (>= 44 deg)
+    if (absA >= 44 && state.playing) {
+      var sd = leanA >= 0 ? 1 : -1;
+      var sx = cx + sd * (radius * 0.42);
+      var sy = cy + 3;
+      for (var k = 0; k < 2; k++) {
         state.sparks.push({
-          x: sx,
-          y: sy,
-          vx: -side * (1.2 + Math.random() * 2.5),
+          x: sx, y: sy,
+          vx: -sd * (1.2 + Math.random() * 2.5),
           vy: -(0.8 + Math.random() * 2.2),
           life: 1.0
         });
       }
     }
-    for (let i = state.sparks.length - 1; i >= 0; i--) {
-      const sp = state.sparks[i];
-      sp.x += sp.vx;
-      sp.y += sp.vy;
-      sp.vy += 0.12;
-      sp.life -= 0.06;
-      if (sp.life <= 0) {
-        state.sparks.splice(i, 1);
-      } else {
-        ctx.fillStyle = `rgba(255, ${Math.floor(170 + 85 * sp.life)}, 40, ${sp.life})`;
+    for (var si = state.sparks.length - 1; si >= 0; si--) {
+      var sp = state.sparks[si];
+      sp.x += sp.vx; sp.y += sp.vy; sp.vy += 0.12; sp.life -= 0.06;
+      if (sp.life <= 0) state.sparks.splice(si, 1);
+      else {
+        ctx.fillStyle = 'rgba(255,' + Math.floor(170 + 85 * sp.life) + ',40,' + sp.life + ')';
         ctx.beginPath();
         ctx.arc(sp.x, sp.y, 2.2 * sp.life, 0, Math.PI * 2);
         ctx.fill();
@@ -1604,506 +1655,700 @@
     }
 
     // Center big lean readout
-    const dirLabel = absA < 1 ? 'STRAIGHT' : (leanA > 0 ? 'RIGHT' : 'LEFT');
-    ctx.fillStyle = absA >= 48 ? '#ffb300' : '#e8eefc';
+    var dirTxt = absA < 1.0 ? 'STRAIGHT' : (leanA > 0 ? 'RIGHT' : 'LEFT');
+    ctx.fillStyle = absA >= 44 ? '#f59e0b' : '#f8fafc';
     ctx.font = '900 22px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(`${absA.toFixed(1)}°`, cx, 28);
-    ctx.fillStyle = '#8a9bb8';
+    ctx.fillText(absA.toFixed(1) + '°', cx, 26);
+    ctx.fillStyle = '#94a3b8';
     ctx.font = '800 10px sans-serif';
-    ctx.fillText(dirLabel, cx, 44);
+    ctx.fillText(dirTxt, cx, 42);
   }
 
-  // =========================================================
-  // 2. Draw Real-time Rear Tire Contact Patch & Tread Usage
-  // =========================================================
-  function drawTireVisualizer(sA) {
-    const { ctx, w, h } = fitCanvas(el.tireCanvas);
+  function drawTireVisualizer(ap, stats) {
+    var cv = $('cv-tire');
+    if (!cv) return;
+    var res = fitCanvas(cv);
+    var ctx = res.ctx, w = res.w, h = res.h;
     ctx.clearRect(0, 0, w, h);
 
-    const cx = w * 0.5;
-    const roadY = h * 0.78;
-    const tireR = Math.min(w * 0.28, h * 0.56);
-    const maxEdge = state.maxEdgeDeg;
-    const lean = clamp(sA.lean, -62, 62);
+    var cx = w * 0.5;
+    var roadY = h * 0.78;
+    var tireR = Math.min(w * 0.27, h * 0.55);
+    var maxEdge = state.tireEdgeDeg;
+    var lean = clamp(ap.bikeLean, -62, 62);
 
-    // Estimate rear load from longitudinal G (accel shifts load to rear, braking unloads rear)
-    const rearLoadPct = clamp(Math.round(52 + sA.longG * 34), 18, 92);
+    // Rear load estimation from longitudinal G (accel = squat/high load, brake = unload)
+    var rearLoadPct = clamp(Math.round(52 + ap.lonG * 34), 18, 92);
 
-    // Road line
+    // Road surface
     ctx.beginPath();
-    ctx.moveTo(20, roadY);
-    ctx.lineTo(w - 20, roadY);
+    ctx.moveTo(18, roadY);
+    ctx.lineTo(w - 18, roadY);
     ctx.strokeStyle = 'rgba(255,255,255,0.22)';
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Tire center sits at (cx, roadY - tireR) and rotates by -lean so contact point stays at bottom
-    const ty = roadY - tireR;
+    // Tire cross-section rotated by -lean so active contact point stays at roadY
+    var ty = roadY - tireR;
     ctx.save();
     ctx.translate(cx, ty);
     ctx.rotate(-lean * DEG2RAD);
 
-    // Inner rim
+    // Wheel rim
     ctx.beginPath();
-    ctx.arc(0, 0, tireR * 0.58, 0, Math.PI * 2);
-    ctx.fillStyle = '#0d1422';
-    ctx.strokeStyle = '#2c3d5e';
+    ctx.arc(0, 0, tireR * 0.56, 0, Math.PI * 2);
+    ctx.fillStyle = '#0b111c';
+    ctx.strokeStyle = '#334155';
     ctx.lineWidth = 2;
     ctx.fill();
     ctx.stroke();
 
-    // Base rubber profile arc (-maxEdge..+maxEdge around bottom +PI/2)
-    const aStart = Math.PI / 2 - maxEdge * DEG2RAD;
-    const aEnd = Math.PI / 2 + maxEdge * DEG2RAD;
+    // Unused tire rubber arc
+    var aStart = Math.PI / 2 - maxEdge * DEG2RAD;
+    var aEnd = Math.PI / 2 + maxEdge * DEG2RAD;
     ctx.beginPath();
     ctx.arc(0, 0, tireR, aStart, aEnd);
-    ctx.strokeStyle = '#25324a';
+    ctx.strokeStyle = '#243247';
     ctx.lineWidth = 14;
     ctx.lineCap = 'butt';
     ctx.stroke();
 
-    // Cumulative used tread heatmap along tire arc
-    for (let deg = -maxEdge; deg <= maxEdge; deg++) {
-      const hit = state.treadBins[deg + 65];
+    // Used tread heatmap over the full lap
+    for (var deg = -maxEdge; deg <= maxEdge; deg++) {
+      var hit = state.treadBins[deg + 65];
       if (hit <= 0.01) continue;
-      const a0 = Math.PI / 2 + (deg - 0.6) * DEG2RAD;
-      const a1 = Math.PI / 2 + (deg + 0.6) * DEG2RAD;
-      const intensity = clamp(hit, 0.25, 1);
+      var a0 = Math.PI / 2 + (deg - 0.65) * DEG2RAD;
+      var a1 = Math.PI / 2 + (deg + 0.65) * DEG2RAD;
+      var intensity = clamp(hit, 0.25, 1);
       ctx.beginPath();
       ctx.arc(0, 0, tireR, a0, a1);
-      ctx.strokeStyle = `rgba(255, ${Math.round(185 - intensity * 85)}, 15, ${0.4 + intensity * 0.6})`;
+      ctx.strokeStyle = 'rgba(245,' + Math.round(180 - intensity * 80) + ',11,' + (0.4 + intensity * 0.6) + ')';
       ctx.lineWidth = 12;
       ctx.stroke();
     }
 
+    // Center groove tick
+    ctx.beginPath();
+    ctx.moveTo(0, tireR - 9);
+    ctx.lineTo(0, tireR + 9);
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
     // Edge markers (L EDGE / R EDGE)
-    [-maxEdge, maxEdge].forEach(ed => {
-      const a = Math.PI / 2 + ed * DEG2RAD;
+    [-maxEdge, maxEdge].forEach(function(ed) {
+      var a = Math.PI / 2 + ed * DEG2RAD;
       ctx.beginPath();
       ctx.moveTo(Math.cos(a) * (tireR - 10), Math.sin(a) * (tireR - 10));
       ctx.lineTo(Math.cos(a) * (tireR + 10), Math.sin(a) * (tireR + 10));
-      ctx.strokeStyle = '#ff2e5b';
+      ctx.strokeStyle = '#f43f5e';
       ctx.lineWidth = 2.5;
       ctx.stroke();
     });
 
     ctx.restore();
 
-    // Live contact patch glow on the road directly below tire
-    const patchW = 14 + (rearLoadPct / 100) * 26;
-    const patchColor = sA.longG > 0.12 ? '#00e676' : (sA.longG < -0.15 ? '#ff2e5b' : '#ffb300');
+    // Live glowing contact patch on asphalt
+    var patchW = 13 + (rearLoadPct / 100) * 25;
+    var patchCol = ap.lonG > 0.12 ? '#10b981' : (ap.lonG < -0.15 ? '#f43f5e' : '#f59e0b');
     ctx.save();
-    ctx.shadowColor = patchColor;
+    ctx.shadowColor = patchCol;
     ctx.shadowBlur = 16;
-    ctx.fillStyle = patchColor;
+    ctx.fillStyle = patchCol;
     ctx.beginPath();
     ctx.ellipse(cx, roadY, patchW, 5.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
 
-    // Edge labels
-    ctx.fillStyle = '#8a9bb8';
+    // Labels
+    ctx.fillStyle = '#94a3b8';
     ctx.font = '700 10px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`L EDGE (${maxEdge}°)`, 16, h - 12);
+    ctx.fillText('L EDGE (' + maxEdge + '°)', 14, h - 10);
     ctx.textAlign = 'right';
-    ctx.fillText(`R EDGE (${maxEdge}°)`, w - 16, h - 12);
+    ctx.fillText('R EDGE (' + maxEdge + '°)', w - 14, h - 10);
 
-    // Update Edge Margin (mm) & Rear Load metrics
-    const halfArcMm = (state.tireWidthMm * 0.56);
-    const unusedLeftMm = Math.max(0, (maxEdge - state.peakLeftA) / maxEdge * halfArcMm);
-    const unusedRightMm = Math.max(0, (maxEdge - state.peakRightA) / maxEdge * halfArcMm);
-    const usedSpan = Math.min(maxEdge, state.peakLeftA) + Math.min(maxEdge, state.peakRightA);
-    const usedPct = Math.round((usedSpan / (maxEdge * 2)) * 100);
+    // Current contact zone label at top
+    var absL = Math.abs(lean);
+    var zoneTxt = absL < 8 ? 'CENTER' : (absL < maxEdge * 0.65 ? (lean > 0 ? 'RIGHT MID' : 'LEFT MID') : (lean > 0 ? 'RIGHT SHOULDER' : 'LEFT SHOULDER'));
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '800 11px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('CONTACT: ' + zoneTxt, cx, 18);
 
-    el.valEdgeMargin.textContent = `L ${unusedLeftMm.toFixed(1)}mm / R ${unusedRightMm.toFixed(1)}mm`;
-    el.valTreadPct.textContent = `USED TREAD: ${usedPct}%`;
-    el.valRearLoad.textContent = `${rearLoadPct}%`;
-    el.valRearLoad.style.color = patchColor;
-    el.valLoadState.textContent = sA.longG > 0.12 ? 'ACCEL SQUAT' : (sA.longG < -0.15 ? 'BRAKE UNLOAD' : 'NEUTRAL');
+    // Unused edge margin (mm) from full-lap peak L/R
+    var halfArcMm = state.tireWidthMm * 0.56;
+    var unusedL = Math.max(0, (maxEdge - stats.maxBikeL) / maxEdge * halfArcMm);
+    var unusedR = Math.max(0, (maxEdge - stats.maxBikeR) / maxEdge * halfArcMm);
+    var usedSpan = Math.min(maxEdge, stats.maxBikeL) + Math.min(maxEdge, stats.maxBikeR);
+    var usedPct = Math.round((usedSpan / (maxEdge * 2)) * 100);
+
+    $('tire-margin').textContent = 'L ' + unusedL.toFixed(1) + 'mm / R ' + unusedR.toFixed(1) + 'mm';
+    $('tire-used-pct').textContent = '使用トレッド幅: ' + usedPct + '% (Max L' + stats.maxBikeL.toFixed(1) + '° / R' + stats.maxBikeR.toFixed(1) + '°)';
+    $('tire-load').textContent = rearLoadPct + '%';
+    $('tire-load').style.color = patchCol;
+    $('tire-state').textContent = ap.lonG > 0.12 ? 'ACCEL SQUAT (トラクション)' : (ap.lonG < -0.15 ? 'BRAKE UNLOAD (荷重抜け)' : 'NEUTRAL (旋回パーシャル)');
   }
 
-  // =========================================================
-  // 3. Draw 2D GPS Track Map
-  // =========================================================
-  function drawTrackMap(sA, sB) {
-    const { ctx, w, h } = fitCanvas(el.mapCanvas);
-    ctx.clearRect(0, 0, w, h);
-
-    if (state.lapA.length < 2) return;
-
-    const { minX, maxX, minY, maxY } = state.mapBounds;
-    const pad = 26;
-    const spanX = Math.max(1, maxX - minX);
-    const spanY = Math.max(1, maxY - minY);
-    const scale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanY);
-    const offX = (w - spanX * scale) * 0.5;
-    const offY = (h - spanY * scale) * 0.5;
-
-    const toPx = (p) => ({
-      x: offX + (p.x - minX) * scale,
-      y: h - (offY + (p.y - minY) * scale)
-    });
-
-    // Track base glow
-    ctx.beginPath();
-    state.lapA.forEach((p, idx) => {
-      const pt = toPx(p);
-      if (idx === 0) ctx.moveTo(pt.x, pt.y);
-      else ctx.lineTo(pt.x, pt.y);
-    });
-    ctx.strokeStyle = 'rgba(0, 229, 255, 0.22)';
-    ctx.lineWidth = 8;
-    ctx.lineJoin = 'round';
-    ctx.lineCap = 'round';
-    ctx.stroke();
-
-    // Track crisp centerline
-    ctx.strokeStyle = '#00e5ff';
-    ctx.lineWidth = 2.4;
-    ctx.stroke();
-
-    // Start/Finish white square marker (dist = 0)
-    const startPt = toPx(state.lapA[0]);
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(startPt.x - 4, startPt.y - 4, 8, 8);
-
-    // Session B dot (purple)
-    if (state.compare && sB) {
-      const pB = toPx(sB);
-      ctx.save();
-      ctx.shadowColor = '#c084fc';
-      ctx.shadowBlur = 12;
-      ctx.fillStyle = '#c084fc';
-      ctx.beginPath();
-      ctx.arc(pB.x, pB.y, 6.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-      ctx.restore();
+  function renderCornerTable() {
+    var gd = state.gridData;
+    var tbody = $('corner-tbody');
+    if (!gd || !gd.corners || gd.corners.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);text-align:center;">コーナーが検出されませんでした（設定の最小バンク角を下げてください）</td></tr>';
+      return;
     }
-
-    // Session A dot (cyan)
-    const pA = toPx(sA);
-    ctx.save();
-    ctx.shadowColor = '#00e5ff';
-    ctx.shadowBlur = 14;
-    ctx.fillStyle = '#00e5ff';
-    ctx.beginPath();
-    ctx.arc(pA.x, pA.y, 7.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // =========================================================
-  // 4. Draw Distance-Synced Telemetry Chart (Speed + Lean)
-  // =========================================================
-  function drawChart(sA) {
-    const { ctx, w, h } = fitCanvas(el.chartCanvas);
-    ctx.clearRect(0, 0, w, h);
-
-    if (state.lapA.length < 2) return;
-    const totalDist = Math.max(1, state.lapA[state.lapA.length - 1].dist);
-    const padL = 34, padR = 12, padT = 16, padB = 22;
-    const plotW = w - padL - padR;
-    const plotH = h - padT - padB;
-
-    // Grid lines
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.lineWidth = 1;
-    [0, 0.25, 0.5, 0.75, 1].forEach(f => {
-      const y = padT + plotH * f;
-      ctx.beginPath();
-      ctx.moveTo(padL, y);
-      ctx.lineTo(w - padR, y);
-      ctx.stroke();
-    });
-
-    // Find max speed for scaling
-    let maxSpd = 120;
-    for (const p of state.lapA) if (p.speed > maxSpd) maxSpd = p.speed;
-    if (state.lapB.length) for (const p of state.lapB) if (p.speed > maxSpd) maxSpd = p.speed;
-    maxSpd = Math.ceil(maxSpd / 20) * 20;
-
-    const plotSeries = (lap, getter, color, lw, maxVal, minVal) => {
-      ctx.beginPath();
-      const samples = 260;
-      for (let s = 0; s <= samples; s++) {
-        const d = (s / samples) * totalDist;
-        const p = sampleLap(lap, 'dist', d);
-        if (!p) continue;
-        const x = padL + (s / samples) * plotW;
-        const norm = (getter(p) - minVal) / (maxVal - minVal);
-        const y = padT + plotH * (1 - clamp(norm, 0, 1));
-        if (s === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
+    var html = '';
+    for (var i = 0; i < gd.corners.length; i++) {
+      var c = gd.corners[i];
+      var cls = c.dir === 'R' ? 'dir-r' : 'dir-l';
+      var diffHtml = '<span style="color:var(--muted)">--</span>';
+      if (isFinite(c.refBotSpd)) {
+        var ds = c.botSpd - c.refBotSpd;
+        var dCls = ds >= 0 ? 'diff-pos' : 'diff-neg';
+        diffHtml = '<span class="' + dCls + '">' + (ds >= 0 ? '+' : '') + ds.toFixed(1) + '</span>';
       }
-      ctx.strokeStyle = color;
-      ctx.lineWidth = lw;
-      ctx.stroke();
-    };
-
-    // Plot Speed & |Lean|
-    if (state.compare && state.lapB.length) {
-      plotSeries(state.lapB, p => p.speed, 'rgba(192,132,252,0.55)', 1.5, maxSpd, 0);
-      plotSeries(state.lapB, p => Math.abs(p.lean), 'rgba(192,132,252,0.35)', 1.2, 65, 0);
+      html += '<tr data-frac="' + c.frac.toFixed(5) + '">' +
+        '<td><span class="c-pill ' + cls + '">C' + c.num + ' ' + c.dir + '</span></td>' +
+        '<td><strong>' + c.botSpd.toFixed(1) + '</strong> km/h</td>' +
+        '<td>' + diffHtml + '</td>' +
+        '<td>' + c.dir + ' ' + c.peakLean.toFixed(1) + '°</td>' +
+        '<td style="color:var(--muted)">' + Math.round(c.dist) + 'm</td>' +
+        '</tr>';
     }
-    plotSeries(state.lapA, p => p.speed, '#00e5ff', 2.0, maxSpd, 0);
-    plotSeries(state.lapA, p => Math.abs(p.lean), '#ffb300', 1.6, 65, 0);
+    tbody.innerHTML = html;
 
-    // Axis labels
-    ctx.fillStyle = '#8a9bb8';
-    ctx.font = '700 10px sans-serif';
-    ctx.textAlign = 'left';
-    ctx.fillText(`${maxSpd}`, 4, padT + 6);
-    ctx.fillText(`0 km/h`, 4, padT + plotH);
-
-    // Legend
-    ctx.fillStyle = '#00e5ff';
-    ctx.fillText('■ SPEED A', padL + 4, 11);
-    ctx.fillStyle = '#ffb300';
-    ctx.fillText('■ |LEAN| A', padL + 72, 11);
-    if (state.compare && state.lapB.length) {
-      ctx.fillStyle = '#c084fc';
-      ctx.fillText('■ SESSION B', padL + 144, 11);
+    var rows = tbody.querySelectorAll('tr');
+    for (var r = 0; r < rows.length; r++) {
+      rows[r].addEventListener('click', function(e) {
+        var f = parseFloat(e.currentTarget.getAttribute('data-frac'));
+        if (isFinite(f)) {
+          setPlaying(false);
+          seekToFrac(clamp(f, 0, 1));
+        }
+      });
     }
-
-    // Playhead vertical line
-    const curX = padL + clamp(sA.dist / totalDist, 0, 1) * plotW;
-    ctx.beginPath();
-    ctx.moveTo(curX, padT);
-    ctx.lineTo(curX, padT + plotH);
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-
-    // Distance footer
-    ctx.fillStyle = '#8a9bb8';
-    ctx.textAlign = 'right';
-    ctx.fillText(`${Math.round(sA.dist)}m / ${Math.round(totalDist)}m`, w - padR, h - 5);
   }
 
-  // =========================================================
-  // Main 60fps+ Animation Loop
-  // =========================================================
-  function tick(ts) {
-    if (!state.lastFrameTs) state.lastFrameTs = ts;
-    const dt = Math.min(0.08, (ts - state.lastFrameTs) / 1000);
-    state.lastFrameTs = ts;
+  function drawMap() {
+    var gd = state.gridData;
+    var svg = $('svg-map');
+    if (!gd) return;
+
+    var minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+    var validGPS = false;
+    for (var i = 0; i < gd.G; i++) {
+      var p = gd.actPts[i];
+      if (isFinite(p.lat) && isFinite(p.lon)) {
+        validGPS = true;
+        if (p.lat < minLat) minLat = p.lat;
+        if (p.lat > maxLat) maxLat = p.lat;
+        if (p.lon < minLon) minLon = p.lon;
+        if (p.lon > maxLon) maxLon = p.lon;
+      }
+    }
+
+    if (!validGPS || (maxLat - minLat < 1e-6 && maxLon - minLon < 1e-6)) {
+      svg.innerHTML = '<text x="230" y="184" fill="#94a3b8" text-anchor="middle" font-size="13">GPS座標データがありません</text>';
+      gd.mapProj = null;
+      return;
+    }
+
+    var midLat = (minLat + maxLat) / 2;
+    var cosLat = Math.cos(midLat * Math.PI / 180);
+    var spanX = Math.max((maxLon - minLon) * cosLat, 1e-5);
+    var spanY = Math.max(maxLat - minLat, 1e-5);
+    var padX = 68, padY = 52, W = 460, H = 368;
+    var scale = Math.min((W - padX * 2) / spanX, (H - padY * 2) / spanY);
+    var offX = (W - spanX * scale) / 2;
+    var offY = (H - spanY * scale) / 2;
+
+    function proj(lat, lon) {
+      return {
+        x: offX + (lon - minLon) * cosLat * scale,
+        y: H - offY - (lat - minLat) * scale
+      };
+    }
+    gd.mapProj = proj;
+
+    var html = '';
+    if (gd.ref) {
+      var rPts = [];
+      for (var r = 0; r < gd.G; r++) {
+        var rp = gd.refPts[r];
+        if (rp && isFinite(rp.lat) && isFinite(rp.lon)) {
+          var pr = proj(rp.lat, rp.lon);
+          rPts.push(pr.x.toFixed(1) + ',' + pr.y.toFixed(1));
+        }
+      }
+      html += '<polyline points="' + rPts.join(' ') + '" fill="none" stroke="#22d3ee" stroke-width="2.4" stroke-opacity="0.45" stroke-linejoin="round" stroke-linecap="round"/>';
+    }
+
+    var aPts = [];
+    var cxSum = 0, cySum = 0, cCnt = 0;
+    for (var a = 0; a < gd.G; a++) {
+      var ap = gd.actPts[a];
+      if (isFinite(ap.lat) && isFinite(ap.lon)) {
+        var pa = proj(ap.lat, ap.lon);
+        aPts.push(pa.x.toFixed(1) + ',' + pa.y.toFixed(1));
+        cxSum += pa.x; cySum += pa.y; cCnt++;
+      }
+    }
+    var trackCx = cCnt > 0 ? cxSum / cCnt : W / 2;
+    var trackCy = cCnt > 0 ? cySum / cCnt : H / 2;
+
+    html += '<polyline points="' + aPts.join(' ') + '" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>';
+
+    var s0 = proj(gd.actPts[0].lat, gd.actPts[0].lon);
+    html += '<circle cx="' + s0.x.toFixed(1) + '" cy="' + s0.y.toFixed(1) + '" r="5" fill="#10b981" stroke="#090d14" stroke-width="1.5"/>';
+
+    if (state.showAnnotations && gd.corners && gd.corners.length > 0) {
+      var boxW = 64, boxH = 26;
+      var labels = [];
+      for (var ci = 0; ci < gd.corners.length; ci++) {
+        var c = gd.corners[ci];
+        if (!isFinite(c.lat) || !isFinite(c.lon)) continue;
+        var pt = proj(c.lat, c.lon);
+        var vx = pt.x - trackCx;
+        var vy = pt.y - trackCy;
+        var vLen = Math.sqrt(vx * vx + vy * vy) || 1;
+        var push = 32;
+        var lx = clamp(pt.x + (vx / vLen) * push, boxW / 2 + 4, W - boxW / 2 - 4);
+        var ly = clamp(pt.y + (vy / vLen) * push, boxH / 2 + 4, H - boxH / 2 - 4);
+        labels.push({ c: c, ax: pt.x, ay: pt.y, x: lx, y: ly });
+      }
+
+      for (var iter = 0; iter < 18; iter++) {
+        for (var i1 = 0; i1 < labels.length; i1++) {
+          for (var i2 = i1 + 1; i2 < labels.length; i2++) {
+            var a1 = labels[i1], a2 = labels[i2];
+            var dx = a2.x - a1.x;
+            var dy = a2.y - a1.y;
+            var overlapX = (boxW + 4) - Math.abs(dx);
+            var overlapY = (boxH + 4) - Math.abs(dy);
+            if (overlapX > 0 && overlapY > 0) {
+              if (overlapX < overlapY) {
+                var sx = (dx >= 0 ? 1 : -1) * (overlapX / 2 + 0.5);
+                a1.x = clamp(a1.x - sx, boxW / 2 + 4, W - boxW / 2 - 4);
+                a2.x = clamp(a2.x + sx, boxW / 2 + 4, W - boxW / 2 - 4);
+              } else {
+                var sy = (dy >= 0 ? 1 : -1) * (overlapY / 2 + 0.5);
+                a1.y = clamp(a1.y - sy, boxH / 2 + 4, H - boxH / 2 - 4);
+                a2.y = clamp(a2.y + sy, boxH / 2 + 4, H - boxH / 2 - 4);
+              }
+            }
+          }
+        }
+      }
+
+      for (var li = 0; li < labels.length; li++) {
+        var lb = labels[li];
+        var cc = lb.c;
+        var col = cc.dir === 'R' ? '#c084fc' : '#22d3ee';
+        var bx = lb.x - boxW / 2;
+        var by = lb.y - boxH / 2;
+        html += '<g class="corner-ann" data-frac="' + cc.frac.toFixed(5) + '" style="cursor:pointer;">';
+        html += '<line x1="' + lb.ax.toFixed(1) + '" y1="' + lb.ay.toFixed(1) + '" x2="' + lb.x.toFixed(1) + '" y2="' + lb.y.toFixed(1) + '" stroke="' + col + '" stroke-width="1" stroke-opacity="0.7" stroke-dasharray="2,2"/>';
+        html += '<circle cx="' + lb.ax.toFixed(1) + '" cy="' + lb.ay.toFixed(1) + '" r="3.5" fill="' + col + '" stroke="#090d14" stroke-width="1.2"/>';
+        html += '<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + boxW + '" height="' + boxH + '" rx="5" fill="#0b111c" fill-opacity="0.92" stroke="' + col + '" stroke-width="1"/>';
+        html += '<text x="' + lb.x.toFixed(1) + '" y="' + (by + 10.5).toFixed(1) + '" fill="#f8fafc" font-size="8.5" font-weight="700" text-anchor="middle" font-family="monospace">C' + cc.num + ' ' + Math.round(cc.botSpd) + 'km/h</text>';
+        html += '<text x="' + lb.x.toFixed(1) + '" y="' + (by + 21.5).toFixed(1) + '" fill="' + col + '" font-size="8.5" font-weight="700" text-anchor="middle" font-family="monospace">' + cc.dir + ' ' + cc.peakLean.toFixed(1) + '°</text>';
+        html += '</g>';
+      }
+    }
+
+    if (gd.ref) {
+      html += '<circle id="mk-ref" cx="0" cy="0" r="5" fill="#22d3ee" stroke="#090d14" stroke-width="1.5"/>';
+    }
+    html += '<circle id="mk-act" cx="0" cy="0" r="6" fill="#f59e0b" stroke="#ffffff" stroke-width="2"/>';
+
+    svg.innerHTML = html;
+
+    var anns = svg.querySelectorAll('.corner-ann');
+    for (var ai = 0; ai < anns.length; ai++) {
+      anns[ai].addEventListener('click', function(e) {
+        var f = parseFloat(e.currentTarget.getAttribute('data-frac'));
+        if (isFinite(f)) {
+          setPlaying(false);
+          seekToFrac(clamp(f, 0, 1));
+        }
+      });
+    }
+  }
+
+  function renderChart(svgId, height, actVals, refVals, opts) {
+    var svg = $(svgId);
+    var W = 600, H = height;
+    var padT = 8, padB = 14, padL = 34, padR = 8;
+    var plotW = W - padL - padR;
+    var plotH = H - padT - padB;
+
+    var minV = opts.min !== undefined ? opts.min : Infinity;
+    var maxV = opts.max !== undefined ? opts.max : -Infinity;
+    if (opts.min === undefined || opts.max === undefined) {
+      for (var i = 0; i < actVals.length; i++) {
+        if (actVals[i] < minV) minV = actVals[i];
+        if (actVals[i] > maxV) maxV = actVals[i];
+        if (refVals && refVals[i] !== null) {
+          if (refVals[i] < minV) minV = refVals[i];
+          if (refVals[i] > maxV) maxV = refVals[i];
+        }
+      }
+      if (opts.symZero) {
+        var absM = Math.max(Math.abs(minV), Math.abs(maxV), opts.minSpan || 0.5);
+        minV = -absM; maxV = absM;
+      } else {
+        var span = Math.max(maxV - minV, 1);
+        minV -= span * 0.08; maxV += span * 0.08;
+      }
+    }
+    var range = Math.max(maxV - minV, 1e-4);
+
+    function xOf(idx) { return padL + (idx / (actVals.length - 1)) * plotW; }
+    function yOf(v) { return padT + (1 - (v - minV) / range) * plotH; }
+
+    var html = '';
+    var ticks = [maxV, (maxV + minV) / 2, minV];
+    for (var t = 0; t < ticks.length; t++) {
+      var y = yOf(ticks[t]);
+      html += '<line x1="' + padL + '" y1="' + y.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y.toFixed(1) + '" stroke="#1e293b" stroke-width="1"/>';
+      html += '<text x="' + (padL - 4) + '" y="' + (y + 3).toFixed(1) + '" fill="#64748b" font-size="9" text-anchor="end" font-family="monospace">' + ticks[t].toFixed(opts.dec || 0) + '</text>';
+    }
+
+    if (minV < 0 && maxV > 0) {
+      var y0 = yOf(0);
+      html += '<line x1="' + padL + '" y1="' + y0.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + y0.toFixed(1) + '" stroke="#475569" stroke-width="1" stroke-dasharray="4,3"/>';
+    }
+
+    if (refVals) {
+      var rStr = [];
+      for (var r = 0; r < refVals.length; r++) {
+        if (refVals[r] !== null && isFinite(refVals[r])) {
+          rStr.push(xOf(r).toFixed(1) + ',' + yOf(refVals[r]).toFixed(1));
+        }
+      }
+      html += '<polyline points="' + rStr.join(' ') + '" fill="none" stroke="#22d3ee" stroke-width="1.6" stroke-opacity="0.75"/>';
+    }
+
+    var aStr = [];
+    for (var a = 0; a < actVals.length; a++) {
+      aStr.push(xOf(a).toFixed(1) + ',' + yOf(actVals[a]).toFixed(1));
+    }
+    var strokeCol = opts.color || '#f59e0b';
+    html += '<polyline points="' + aStr.join(' ') + '" fill="none" stroke="' + strokeCol + '" stroke-width="2"/>';
+    html += '<line class="cur-line" id="cur-' + svgId + '" x1="' + padL + '" y1="' + padT + '" x2="' + padL + '" y2="' + (H - padB) + '" stroke="#f8fafc" stroke-width="1.2" stroke-dasharray="3,2"/>';
+
+    svg.innerHTML = html;
+  }
+
+  function drawAllCharts() {
+    var gd = state.gridData;
+    if (!gd) return;
+    var actSpd = [], refSpd = gd.ref ? [] : null;
+    var actLon = [], refLon = gd.ref ? [] : null;
+    var actLean = [], refLean = gd.ref ? [] : null;
+
+    for (var i = 0; i < gd.G; i++) {
+      actSpd.push(gd.actPts[i].spd);
+      actLon.push(gd.actPts[i].lonG);
+      actLean.push(gd.actPts[i].bikeLean);
+      if (gd.ref) {
+        refSpd.push(gd.refPts[i].spd);
+        refLon.push(gd.refPts[i].lonG);
+        refLean.push(gd.refPts[i].bikeLean);
+      }
+    }
+
+    renderChart('ch-spd', 120, actSpd, refSpd, { min: 0, dec: 0, color: '#f59e0b' });
+    renderChart('ch-delta', 95, gd.deltas, null, { symZero: true, minSpan: 0.5, dec: 2, color: '#10b981' });
+    renderChart('ch-lon', 95, actLon, refLon, { symZero: true, minSpan: 0.6, dec: 1, color: '#f59e0b' });
+    renderChart('ch-lean', 95, actLean, refLean, { symZero: true, minSpan: 35, dec: 0, color: '#a855f7' });
+  }
+
+  function seekToFrac(frac) {
+    state.cursorFrac = clamp(frac, 0, 1);
+    if (state.gridData) {
+      var dA = state.cursorFrac * state.gridData.maxD;
+      state.playTime = interpAtDist(state.gridData.act, dA).t;
+    }
+    updateCursorUI();
+  }
+
+  function updateCursorUI() {
+    var gd = state.gridData;
+    if (!gd) return;
+
+    // 60fps smooth Catmull-Rom interpolation (eliminates stepping/stuttering)
+    var ap = sampleGridSmooth(gd.actPts, state.cursorFrac);
+    var rp = gd.ref ? sampleGridSmooth(gd.refPts, state.cursorFrac) : null;
+    var dlt = rp ? (ap.t - rp.t) : 0;
+    var curDist = state.cursorFrac * gd.maxD;
+
+    $('seek-slider').value = String(Math.round(state.cursorFrac * 1000));
+    $('cur-dist').textContent = Math.round(curDist) + ' m / ' + Math.round(gd.maxD) + ' m';
+    $('gp-time-txt').textContent = fmtTime(ap.t);
+
+    $('hud-spd').textContent = fmtNum(ap.spd, 1);
+    $('hud-spd-ref').textContent = rp ? ('/ ' + fmtNum(rp.spd, 1)) : '';
+    var dEl = $('hud-delta');
+    var gpD = $('gp-delta');
+    if (rp) {
+      var dStr = (dlt >= 0 ? '+' : '') + dlt.toFixed(2) + 's';
+      dEl.textContent = dStr;
+      dEl.style.color = dlt <= 0 ? 'var(--green)' : 'var(--red)';
+      gpD.textContent = dStr;
+      gpD.style.color = dlt <= 0 ? 'var(--green)' : 'var(--red)';
+    } else {
+      dEl.textContent = '--.--s';
+      dEl.style.color = 'var(--muted)';
+      gpD.textContent = '--.--s';
+      gpD.style.color = 'var(--muted)';
+    }
+
+    var leanSide = ap.bikeLean >= 0 ? 'R ' : 'L ';
+    var leanStr = leanSide + fmtNum(Math.abs(ap.bikeLean), 1) + '°';
+    $('hud-lean').textContent = leanStr;
+    $('gp-lean').textContent = leanStr;
+    $('gp-lean-ref').textContent = rp ? ('Ref: ' + (rp.bikeLean >= 0 ? 'R ' : 'L ') + fmtNum(Math.abs(rp.bikeLean), 1) + '°') : 'Ref: --';
+    $('gp-spd').textContent = Math.round(ap.spd) + ' km/h';
+    $('gp-spd-ref').textContent = rp ? ('Ref: ' + Math.round(rp.spd) + ' km/h') : 'Ref: --';
+    $('gp-long').textContent = (ap.lonG >= 0 ? '+' : '') + fmtNum(ap.lonG, 2) + ' G';
+
+    $('val-ch-spd').textContent = 'Act ' + fmtNum(ap.spd, 1) + (rp ? (' / Ref ' + fmtNum(rp.spd, 1)) : '') + ' km/h';
+    $('val-ch-delta').textContent = rp ? ((dlt >= 0 ? '+' : '') + dlt.toFixed(2) + 's') : '--';
+    $('val-ch-lon').textContent = (ap.lonG >= 0 ? '+' : '') + fmtNum(ap.lonG, 2) + 'G';
+    $('val-ch-lean').textContent = leanStr;
+
+    var xPx = 34 + state.cursorFrac * (600 - 34 - 8);
+    var ids = ['cur-ch-spd', 'cur-ch-delta', 'cur-ch-lon', 'cur-ch-lean'];
+    for (var i = 0; i < ids.length; i++) {
+      var el = $(ids[i]);
+      if (el) { el.setAttribute('x1', xPx.toFixed(1)); el.setAttribute('x2', xPx.toFixed(1)); }
+    }
+
+    if (gd.mapProj) {
+      var ma = $('mk-act');
+      if (ma && isFinite(ap.lat) && isFinite(ap.lon)) {
+        var pa = gd.mapProj(ap.lat, ap.lon);
+        ma.setAttribute('cx', pa.x.toFixed(1));
+        ma.setAttribute('cy', pa.y.toFixed(1));
+      }
+      var mr = $('mk-ref');
+      if (mr && rp && isFinite(rp.lat) && isFinite(rp.lon)) {
+        var pr = gd.mapProj(rp.lat, rp.lon);
+        mr.setAttribute('cx', pr.x.toFixed(1));
+        mr.setAttribute('cy', pr.y.toFixed(1));
+      }
+    }
+
+    drawMotoGPLeanHUD(ap, rp, gd.act.stats);
+    drawTireVisualizer(ap, gd.act.stats);
+  }
+
+  function tickReplay(ts) {
+    if (!state.playing || !state.gridData) return;
+    if (!state.lastFrameTime) state.lastFrameTime = ts;
+    var dt = Math.min(0.08, (ts - state.lastFrameTime) / 1000);
+    state.lastFrameTime = ts;
 
     if (dt > 0.001) {
       state.fpsSmooth = state.fpsSmooth * 0.9 + (1 / dt) * 0.1;
-      el.txtFps.textContent = `FPS ${Math.round(state.fpsSmooth)}`;
+      $('fps-badge').textContent = Math.round(state.fpsSmooth) + ' FPS';
     }
 
-    const totalTimeA = state.lapA.length ? state.lapA[state.lapA.length - 1].time : 0;
+    var lapDur = Math.max(state.gridData.act.lapTime, 1);
+    state.playTime += dt * state.playSpeed;
+    if (state.playTime >= lapDur) state.playTime = 0;
 
-    if (state.playing && totalTimeA > 0) {
-      state.curTime += dt * state.speed;
-      if (state.curTime >= totalTimeA) {
-        state.curTime = 0;
-        resetPeaks();
-      }
-    }
+    var dA = interpDistAtTime(state.gridData.act, state.playTime);
+    state.cursorFrac = clamp(dA / Math.max(state.gridData.maxD, 1), 0, 1);
 
-    if (state.lapA.length >= 2) {
-      const sA = sampleLap(state.lapA, 'time', state.curTime);
-
-      // Session B:
-      // 1) Distance-matched sample for exact Delta Time
-      const sB_dist = state.lapB.length ? sampleLap(state.lapB, 'dist', sA.dist) : null;
-      // 2) Display sample according to selected Sync Mode
-      const sB_disp = state.lapB.length
-        ? (state.syncMode === 'distance' ? sB_dist : sampleLap(state.lapB, 'time', state.curTime))
-        : null;
-
-      // Update Peaks & Tread Usage Heatmap
-      if (sA.lean < 0) state.peakLeftA = Math.max(state.peakLeftA, Math.abs(sA.lean));
-      if (sA.lean > 0) state.peakRightA = Math.max(state.peakRightA, sA.lean);
-      const bin = clamp(Math.round(sA.lean) + 65, 0, 130);
-      state.treadBins[bin] = Math.min(1, state.treadBins[bin] + 0.14);
-      if (bin > 0) state.treadBins[bin - 1] = Math.min(1, state.treadBins[bin - 1] + 0.06);
-      if (bin < 130) state.treadBins[bin + 1] = Math.min(1, state.treadBins[bin + 1] + 0.06);
-
-      // Update UI Readouts
-      el.txtCurTime.textContent = formatTime(state.curTime);
-      el.scrubber.value = totalTimeA > 0 ? Math.round((state.curTime / totalTimeA) * 1000) : 0;
-
-      const dirTxt = Math.abs(sA.lean) < 0.8 ? '' : (sA.lean > 0 ? 'R ' : 'L ');
-      el.valLeanA.textContent = `${dirTxt}${Math.abs(sA.lean).toFixed(1)}°`;
-      el.valPeakA.textContent = `MAX L ${state.peakLeftA.toFixed(1)}° / R ${state.peakRightA.toFixed(1)}°`;
-      el.valSpeedA.textContent = `${Math.round(sA.speed)}`;
-      el.valSpeedB.textContent = (state.compare && sB_disp) ? `B: ${Math.round(sB_disp.speed)} km/h` : 'B: OFF';
-
-      el.valLongG.textContent = `${sA.longG >= 0 ? '+' : ''}${sA.longG.toFixed(2)} G`;
-      el.valLongG.className = 'metric-val ' + (sA.longG > 0.12 ? 'c-green' : (sA.longG < -0.15 ? 'c-red' : ''));
-      el.valGState.textContent = sA.longG > 0.12 ? 'ACCELERATING' : (sA.longG < -0.15 ? 'BRAKING' : 'COASTING');
-
-      // Accurate distance-normalized Delta Time (A minus B: negative = A is faster)
-      if (state.compare && sB_dist) {
-        const delta = sA.time - sB_dist.time;
-        el.txtDelta.textContent = `${delta >= 0 ? '+' : ''}${delta.toFixed(2)}s`;
-        el.txtDelta.className = 'delta-badge ' + (delta <= 0 ? 'faster' : 'slower');
-      } else {
-        el.txtDelta.textContent = '--';
-        el.txtDelta.className = 'delta-badge';
-      }
-
-      // Render canvases
-      drawLeanHUD(sA, sB_disp);
-      drawTireVisualizer(sA);
-      drawTrackMap(sA, sB_disp);
-      drawChart(sA);
-    }
-
-    requestAnimationFrame(tick);
+    updateCursorUI();
+    state.rafId = requestAnimationFrame(tickReplay);
   }
 
-  // =========================================================
-  // Event Listeners
-  // =========================================================
-  el.btnPlay.addEventListener('click', () => {
-    state.playing = !state.playing;
-    el.btnPlay.textContent = state.playing ? '⏸ PAUSE' : '▶ PLAY';
-  });
-
-  el.btnRewind.addEventListener('click', () => {
-    state.curTime = 0;
-    resetPeaks();
-  });
-
-  el.btnCompare.addEventListener('click', () => {
-    state.compare = !state.compare;
-    el.btnCompare.classList.toggle('active', state.compare);
-  });
-
-  el.btnResetPeaks.addEventListener('click', resetPeaks);
-
-  el.speedGroup.addEventListener('click', (e) => {
-    const btn = e.target.closest('.speed-btn');
-    if (!btn) return;
-    state.speed = parseFloat(btn.dataset.spd) || 1;
-    el.speedGroup.querySelectorAll('.speed-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-  });
-
-  el.scrubber.addEventListener('input', () => {
-    const totalTimeA = state.lapA.length ? state.lapA[state.lapA.length - 1].time : 0;
-    state.curTime = (Number(el.scrubber.value) / 1000) * totalTimeA;
-  });
-
-  // Interactive Chart Scrubbing
-  let chartDragging = false;
-  function seekChart(clientX) {
-    const rect = el.chartCanvas.getBoundingClientRect();
-    const padL = 34, padR = 12;
-    const ratio = clamp((clientX - rect.left - padL) / Math.max(1, rect.width - padL - padR), 0, 1);
-    const totalDist = state.lapA.length ? state.lapA[state.lapA.length - 1].dist : 0;
-    const s = sampleLap(state.lapA, 'dist', ratio * totalDist);
-    if (s) state.curTime = s.time;
+  function setPlaying(flag) {
+    state.playing = flag;
+    $('btn-play').textContent = flag ? '⏸ 一時停止' : '▶ 再生';
+    if (flag) {
+      state.lastFrameTime = 0;
+      state.rafId = requestAnimationFrame(tickReplay);
+    } else if (state.rafId) {
+      cancelAnimationFrame(state.rafId);
+      state.rafId = null;
+    }
   }
-  el.chartCanvas.addEventListener('pointerdown', (e) => { chartDragging = true; seekChart(e.clientX); });
-  window.addEventListener('pointermove', (e) => { if (chartDragging) seekChart(e.clientX); });
-  window.addEventListener('pointerup', () => { chartDragging = false; });
 
-  // Modal controls
-  el.btnSettings.addEventListener('click', () => el.modalBackdrop.classList.add('open'));
-  el.btnCloseModal.addEventListener('click', () => el.modalBackdrop.classList.remove('open'));
-  el.modalBackdrop.addEventListener('click', (e) => {
-    if (e.target === el.modalBackdrop) el.modalBackdrop.classList.remove('open');
-  });
-
-  // Settings change handlers
-  el.selLapA.addEventListener('change', () => {
-    state.selectedLapKeyA = el.selLapA.value;
-    rebuildActiveLaps();
-  });
-  el.selLapB.addEventListener('change', () => {
-    state.selectedLapKeyB = el.selLapB.value;
-    rebuildActiveLaps();
-  });
-  el.selSyncMode.addEventListener('change', () => {
-    state.syncMode = el.selSyncMode.value;
-    el.syncBadge.textContent = state.syncMode === 'distance' ? 'DIST SYNC' : 'RACE SYNC';
-  });
-  el.selInterp.addEventListener('change', () => {
-    state.interpMode = el.selInterp.value;
-  });
-  el.numSmooth.addEventListener('change', () => {
-    state.smoothSec = clamp(parseFloat(el.numSmooth.value) || 0.20, 0.05, 1.0);
-    rebuildActiveLaps();
-  });
-  el.numMaxEdge.addEventListener('change', () => {
-    state.maxEdgeDeg = clamp(parseInt(el.numMaxEdge.value, 10) || 56, 45, 65);
-    el.tireSpecMeta.textContent = `${state.tireWidthMm} • EDGE ${state.maxEdgeDeg}°`;
-  });
-  el.numTireWidth.addEventListener('change', () => {
-    state.tireWidthMm = clamp(parseInt(el.numTireWidth.value, 10) || 190, 140, 210);
-    el.tireSpecMeta.textContent = `${state.tireWidthMm} • EDGE ${state.maxEdgeDeg}°`;
-    rebuildActiveLaps();
-  });
-  el.numComHeight.addEventListener('change', () => {
-    state.comHeightMm = clamp(parseInt(el.numComHeight.value, 10) || 620, 450, 800);
-    rebuildActiveLaps();
-  });
-
-  // File Drop & Input Handlers
-  function handleFileLoad(file, slot) {
+  function handleFileInput(file, target) {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
+    setStatus('読み込み中: ' + file.name + ' ...');
+    var reader = new FileReader();
+    reader.onload = function(ev) {
       try {
-        const parsed = parseRaceChronoCSV(String(reader.result), file.name);
-        if (slot === 'A') {
-          state.rawA = parsed;
-          state.selectedLapKeyA = parsed.bestKey;
-          el.infoA.textContent = `${file.name} (${parsed.laps.length}周検出 / Best自動選択)`;
+        var sess = parseCSVText(ev.target.result, file.name);
+        if (state.isDemo) {
+          state.isDemo = false;
+          state.actSession = sess;
+          state.actLapIdx = sess.bestIdx;
+          state.refSession = sess;
+          state.refLapIdx = sess.laps.length > 1 ? (sess.bestIdx === 0 ? 1 : 0) : 0;
+        } else if (target === 'act') {
+          state.actSession = sess;
+          state.actLapIdx = sess.bestIdx;
         } else {
-          state.rawB = parsed;
-          state.selectedLapKeyB = parsed.bestKey;
-          el.infoB.textContent = `${file.name} (${parsed.laps.length}周検出 / Best自動選択)`;
-          state.compare = true;
-          el.btnCompare.classList.add('active');
+          state.refSession = sess;
+          state.refLapIdx = sess.bestIdx;
         }
-        rebuildActiveLaps();
+        populateSelect('sel-act-lap', state.actSession, state.actLapIdx);
+        populateSelect('sel-ref-lap', state.refSession, state.refLapIdx);
+        $('st-badge').textContent = 'CSV LOADED';
+        $('sub-title').textContent =
+          'Active: ' + (state.actSession ? state.actSession.name : '-') +
+          ' / Ref: ' + (state.refSession ? state.refSession.name : '-');
+        state.cursorFrac = 0;
+        state.playTime = 0;
+        recomputeAndRender();
+        setStatus('読込完了: ' + file.name + ' (' + sess.laps.length + ' Laps / ' + state.gridData.corners.length + ' Corners)');
       } catch (err) {
-        alert(`CSV読み込みエラー (${slot}): ${err.message}`);
+        var eb = $('err-banner');
+        eb.style.display = 'block';
+        eb.textContent = 'CSV解析エラー: ' + err.message;
+        setStatus('読込失敗');
       }
     };
     reader.readAsText(file);
   }
 
-  function wireDropzone(dropEl, inputEl, slot) {
-    inputEl.addEventListener('change', () => {
-      if (inputEl.files && inputEl.files[0]) handleFileLoad(inputEl.files[0], slot);
-      inputEl.value = '';
+  function attachChartScrub(svgId) {
+    var svg = $(svgId);
+    var dragging = false;
+    function updateFromClientX(clientX) {
+      var rect = svg.getBoundingClientRect();
+      var relX = (clientX - rect.left) / rect.width;
+      var frac = (relX * 600 - 34) / (600 - 34 - 8);
+      seekToFrac(clamp(frac, 0, 1));
+    }
+    svg.addEventListener('pointerdown', function(e) {
+      dragging = true;
+      setPlaying(false);
+      if (svg.setPointerCapture) { try { svg.setPointerCapture(e.pointerId); } catch(ex){} }
+      updateFromClientX(e.clientX);
     });
-    ['dragenter', 'dragover'].forEach(ev => {
-      dropEl.addEventListener(ev, (e) => { e.preventDefault(); dropEl.classList.add('dragover'); });
+    svg.addEventListener('pointermove', function(e) {
+      if (!dragging) return;
+      updateFromClientX(e.clientX);
     });
-    ['dragleave', 'drop'].forEach(ev => {
-      dropEl.addEventListener(ev, (e) => { e.preventDefault(); dropEl.classList.remove('dragover'); });
-    });
-    dropEl.addEventListener('drop', (e) => {
-      const f = e.dataTransfer?.files?.[0];
-      if (f) handleFileLoad(f, slot);
+    svg.addEventListener('pointerup', function() { dragging = false; });
+    svg.addEventListener('pointercancel', function() { dragging = false; });
+  }
+
+  $('file-active').addEventListener('change', function(e) {
+    $('err-banner').style.display = 'none';
+    handleFileInput(e.target.files[0], 'act');
+    e.target.value = '';
+  });
+  $('file-ref').addEventListener('change', function(e) {
+    $('err-banner').style.display = 'none';
+    handleFileInput(e.target.files[0], 'ref');
+    e.target.value = '';
+  });
+
+  $('btn-demo').addEventListener('click', function() {
+    $('err-banner').style.display = 'none';
+    setPlaying(false);
+    var demo = buildDemoSessions();
+    state.isDemo = true;
+    state.actSession = demo.act;
+    state.refSession = demo.ref;
+    state.actLapIdx = demo.act.bestIdx;
+    state.refLapIdx = demo.ref.bestIdx;
+    populateSelect('sel-act-lap', state.actSession, state.actLapIdx);
+    populateSelect('sel-ref-lap', state.refSession, state.refLapIdx);
+    $('st-badge').textContent = 'DEMO';
+    $('sub-title').textContent = 'サンプルデモ（v2.2物理コア + MotoGP HUD）';
+    state.cursorFrac = 0;
+    state.playTime = 0;
+    recomputeAndRender();
+    setStatus('サンプルデモ表示中（CSV読込で実データへ自動切替）');
+  });
+
+  $('btn-toggle-ann').addEventListener('click', function() {
+    state.showAnnotations = !state.showAnnotations;
+    var btn = $('btn-toggle-ann');
+    btn.textContent = state.showAnnotations ? '注釈 ON' : '注釈 OFF';
+    if (state.showAnnotations) btn.classList.add('active-btn');
+    else btn.classList.remove('active-btn');
+    drawMap();
+    updateCursorUI();
+  });
+
+  $('btn-settings').addEventListener('click', function() {
+    $('settings-panel').classList.toggle('open');
+  });
+  $('sel-smooth').addEventListener('change', function(e) {
+    state.smoothSec = parseFloat(e.target.value) || 0;
+    recomputeAndRender();
+  });
+  $('cfg-lean-k').addEventListener('change', function(e) {
+    state.leanK = parseFloat(e.target.value) || 1.06;
+    recomputeAndRender();
+  });
+  $('cfg-lean-off').addEventListener('change', function(e) {
+    state.leanOff = parseFloat(e.target.value) || 0;
+    recomputeAndRender();
+  });
+  $('cfg-min-lap').addEventListener('change', function(e) {
+    state.minLapSec = parseFloat(e.target.value) || 25;
+  });
+  $('cfg-corner-lean').addEventListener('change', function(e) {
+    state.minCornerLean = parseFloat(e.target.value) || 18;
+    recomputeAndRender();
+  });
+  $('cfg-tire-w').addEventListener('change', function(e) {
+    state.tireWidthMm = clamp(parseInt(e.target.value, 10) || 190, 140, 210);
+    recomputeAndRender();
+  });
+  $('cfg-tire-edge').addEventListener('change', function(e) {
+    state.tireEdgeDeg = clamp(parseInt(e.target.value, 10) || 52, 42, 64);
+    recomputeAndRender();
+  });
+  $('sel-act-lap').addEventListener('change', function(e) {
+    state.actLapIdx = parseInt(e.target.value, 10) || 0;
+    recomputeAndRender();
+  });
+  $('sel-ref-lap').addEventListener('change', function(e) {
+    state.refLapIdx = parseInt(e.target.value, 10) || 0;
+    recomputeAndRender();
+  });
+  $('seek-slider').addEventListener('input', function(e) {
+    setPlaying(false);
+    seekToFrac((parseInt(e.target.value, 10) || 0) / 1000);
+  });
+  $('btn-play').addEventListener('click', function() { setPlaying(!state.playing); });
+  $('btn-reset').addEventListener('click', function() {
+    setPlaying(false);
+    seekToFrac(0);
+  });
+
+  var spdBtns = document.querySelectorAll('.spd-btn');
+  for (var sb = 0; sb < spdBtns.length; sb++) {
+    spdBtns[sb].addEventListener('click', function(e) {
+      state.playSpeed = parseFloat(e.currentTarget.getAttribute('data-spd')) || 1;
+      for (var k = 0; k < spdBtns.length; k++) spdBtns[k].classList.remove('active-btn');
+      e.currentTarget.classList.add('active-btn');
     });
   }
 
-  wireDropzone(el.dropA, el.fileA, 'A');
-  wireDropzone(el.dropB, el.fileB, 'B');
+  window.addEventListener('resize', function() {
+    if (state.gridData) updateCursorUI();
+  });
 
-  // =========================================================
-  // Boot
-  // =========================================================
-  el.btnPlay.textContent = '⏸ PAUSE';
-  generateDemoTrack();
-  requestAnimationFrame(tick);
+  attachChartScrub('ch-spd');
+  attachChartScrub('ch-delta');
+  attachChartScrub('ch-lon');
+  attachChartScrub('ch-lean');
+
+  $('btn-demo').click();
 })();
 </script>
 </body>
